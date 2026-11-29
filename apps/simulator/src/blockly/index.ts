@@ -49,7 +49,37 @@ function createModernTheme(): Blockly.Theme {
       variable_category: { colour: '#a55b99' },
       variable_dynamic_category: { colour: '#a55b99' },
     },
+    // 深色工作區：跟整站的深色介面一致（--bg-0 / --bg-1 / --text-1）
+    componentStyles: {
+      workspaceBackgroundColour: '#0E1626',
+      toolboxBackgroundColour: '#101A2C',
+      toolboxForegroundColour: '#F1F5F9',
+      flyoutBackgroundColour: '#16233A',
+      flyoutForegroundColour: '#CBD5E1',
+      flyoutOpacity: 0.96,
+      scrollbarColour: '#475569',
+      scrollbarOpacity: 0.6,
+      insertionMarkerColour: '#F1F5F9',
+      insertionMarkerOpacity: 0.35,
+      cursorColour: '#00A3E0',
+      selectedGlowColour: '#FFCE00',
+    },
+    fontStyle: {
+      family: '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", -apple-system, "Segoe UI", sans-serif',
+      weight: '600',
+      size: 12,
+    },
   });
+}
+
+/** 把最上面的積木捲到可視區左上角，留一點邊（不縮放） */
+function scrollToBlocks(ws: Blockly.WorkspaceSvg): void {
+  const top = ws.getTopBlocks(true)[0];
+  if (!top) return;
+  const xy = top.getRelativeToSurfaceXY();
+  const margin = 24;
+  // 畫面座標 = 積木座標 × 縮放 + 捲動量 → 捲動量 = 邊距 − 積木座標 × 縮放
+  ws.scroll(margin - xy.x * ws.scale, margin - xy.y * ws.scale);
 }
 
 export function initBlockly(): void {
@@ -70,7 +100,7 @@ export function initBlockly(): void {
 
   const options: Blockly.BlocklyOptions = {
     toolbox: TOOLBOX_XML,
-    grid: { spacing: 20, length: 3, colour: '#ddd', snap: true },
+    grid: { spacing: 24, length: 2, colour: '#22324D', snap: true },
     zoom: { controls: true, wheel: true, startScale: 0.85, maxScale: 2, minScale: 0.5 },
     trashcan: true,
     renderer: 'zelos',
@@ -116,9 +146,17 @@ export function initBlockly(): void {
   });
 
   // 面板在手動模式是 display:none，切到程式模式後要重算 Blockly 尺寸
+  // 第一次露出時把積木捲回左上角留白處（隱藏時注入，捲動量會算錯而把第一塊切掉一半）
+  let revealed = false;
   bus.on('mode-changed', ({ mode }) => {
     if (mode === 'program' && workspace) {
-      requestAnimationFrame(() => Blockly.svgResize(workspace!));
+      requestAnimationFrame(() => {
+        Blockly.svgResize(workspace!);
+        if (!revealed) {
+          revealed = true;
+          scrollToBlocks(workspace!);
+        }
+      });
     }
   });
   window.addEventListener('resize', () => {

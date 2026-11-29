@@ -58,28 +58,33 @@ svg.ic {
   min-height: -webkit-fill-available;
 }
 
-/* 程式模式：左欄 Blockly panel、場景在右欄 */
+/* 程式模式：左欄 Blockly panel、場景在右欄（寬度可拖曳，見 ui/programLayout.ts） */
 body.mode-manual #app {
   grid-template-columns: 1fr;
 }
 body.mode-program #app {
-  grid-template-columns: 420px 1fr;
+  grid-template-columns: min(var(--blockly-w, 420px), 62vw) minmax(0, 1fr);
 }
 @media (max-width: 1100px), (pointer: coarse) {
   body.mode-program #app {
-    grid-template-columns: 320px 1fr;
+    grid-template-columns: min(var(--blockly-w, 340px), 62vw) minmax(0, 1fr);
   }
 }
 
 /* =============================================================================
- * Header — 左（logo + 模式切換）/ 中空 / 右（工具群組，分隔線分組）
+ * 頂列 — 三欄格線：左（品牌＋模式）｜中（目前關卡＋計時）｜右（房間、動作、設定、頭像）
+ * 左右欄「至少放得下內容、有餘裕時等寬」，中間欄才會真的置中；空間不夠時中間的關卡名先截斷。
+ * 再不夠由 ui/headerOverflow.ts 依序掛 header-compact / header-tight（量測，不寫死斷點）。
  * ========================================================================== */
 #header {
   grid-column: 1 / -1;
-  display: flex;
+  position: relative;
+  /* 頂列的下拉面板（關卡、設定、帳號）要蓋過場景浮層與右下活動鈕；modal 在 DOM 後面，仍在它之上 */
+  z-index: var(--z-modal);
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
+  column-gap: var(--sp-4);
   padding: env(safe-area-inset-top, 0) var(--sp-4) 0;
   padding-left: max(var(--sp-4), env(safe-area-inset-left, 0));
   padding-right: max(var(--sp-4), env(safe-area-inset-right, 0));
@@ -88,55 +93,75 @@ body.mode-program #app {
   /* 內容過寬時不許撐大整條 grid 軌（否則 3D 場景跟著變寬、整頁橫向捲動） */
   min-width: 0;
 }
-
-.header-left {
+/* 桌機與橫式：工具區本身不佔格子，中、右兩塊直接當頂列的第 2、3 欄 */
+.header-tools {
+  display: contents;
+}
+.header-left,
+.header-center,
+.header-right {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
   min-width: 0;
 }
+.header-left {
+  gap: var(--sp-3);
+  justify-self: start;
+}
+/* 中欄撐滿自己的格子、內容置中：空間不夠時關卡膠囊才縮得動（名稱截斷） */
+.header-center {
+  justify-self: stretch;
+  justify-content: center;
+}
+.header-right {
+  gap: var(--sp-1);
+  justify-self: end;
+  justify-content: flex-end;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 #header .logo {
   font-size: var(--fs-lg);
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   color: var(--text-1);
   white-space: nowrap;
+  user-select: none;
 }
 #header .logo .accent {
   color: var(--brand);
 }
-.version-tag {
-  background: color-mix(in srgb, var(--brand) 16%, transparent);
-  color: var(--brand);
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-full);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  font-family: var(--font-mono);
-  line-height: 20px;
+body.header-compact #header .logo-rest {
+  display: none;
 }
-#header .subtitle {
-  font-size: var(--fs-sm);
-  color: var(--text-3);
-  white-space: nowrap;
-}
-/* 房間標籤（header 左；room_joined 後顯示「房名 · 房碼」，點擊換房） */
+
+/* 房間標籤（右側第一顆；room_joined 後顯示「房名 · 房碼」，點擊換房） */
 .room-tag {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
-  height: 28px;
+  height: 32px;
   padding: 0 var(--sp-3) 0 var(--sp-2);
-  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  margin-right: var(--sp-2);
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
   color: var(--text-1);
-  border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 32%, transparent);
   border-radius: var(--r-full);
   font-size: var(--fs-sm);
   white-space: nowrap;
-  max-width: 260px;
+  max-width: 220px;
   min-width: 0;
-  flex: 0 1 auto; /* header 擠時先縮這裡（房名 ellipsis） */
-  transition: background-color 0.18s, border-color 0.18s;
+  flex: 0 1 auto;
 }
 .room-tag .btn-ic,
 .room-tag-code {
@@ -147,7 +172,7 @@ body.mode-program #app {
   color: var(--brand);
 }
 .room-tag:hover {
-  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  background: color-mix(in srgb, var(--brand) 20%, transparent);
   border-color: var(--brand);
 }
 .room-tag-name {
@@ -166,36 +191,15 @@ body.mode-program #app {
   letter-spacing: 0.08em;
   color: var(--brand);
 }
-@media (max-width: 900px) {
-  .room-tag-name {
-    display: none;
-  }
+body.header-compact .room-tag-name,
+body.header-compact .room-tag > .btn-ic {
+  display: none;
 }
-@media (max-width: 1440px) {
-  #header .subtitle {
-    display: none;
-  }
+body.header-compact .room-tag {
+  padding: 0 var(--sp-3);
 }
 
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  flex: none;
-}
-.header-group {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-.header-sep {
-  width: 1px;
-  height: 20px;
-  background: var(--line);
-  flex: none;
-}
-
-/* ghost 工具按鈕 — 統一高度 36 */
+/* 工具按鈕（ghost）。頂列上是 36×36 的圖示鈕：不畫框，hover 才有底色，畫面比較安靜。 */
 .header-btn {
   display: inline-flex;
   align-items: center;
@@ -216,107 +220,52 @@ body.mode-program #app {
 }
 .header-btn:hover {
   background: var(--bg-3);
-  border-color: var(--line);
 }
 .header-btn.active {
-  background: color-mix(in srgb, var(--brand) 18%, transparent);
-  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 16%, transparent);
+  border-color: color-mix(in srgb, var(--brand) 60%, transparent);
 }
 .header-btn.active .btn-ic,
 .header-btn.active > svg.ic {
   color: var(--brand);
 }
-/* 窄螢幕：工具按鈕收成 icon-only（36×36）。
- * 靜態斷點只是無 JS 時的保底；實際降級由 ui/headerOverflow.ts 量測後
- * 掛 body.header-compact 驅動（同款樣式）— 跨裝置、跨按鈕數量都成立。 */
-@media (max-width: 1180px) {
-  .header-btn > span:not(.btn-ic) {
-    display: none;
-  }
-  .header-btn {
-    width: 36px;
-    justify-content: center;
-    padding: 0;
-  }
-  #scene-env-btn > span:not(.btn-ic) {
-    display: inline;
-  }
-  #scene-env-btn {
-    width: auto;
-    padding: 0 var(--sp-3);
-  }
-}
-body.header-compact .header-btn > span:not(.btn-ic) {
-  display: none;
-}
-body.header-compact .header-btn {
+.header-right > .header-btn.icon-btn,
+.header-more > .header-btn.icon-btn,
+#portrait-menu-btn {
   width: 36px;
-  justify-content: center;
   padding: 0;
+  justify-content: center;
+  border-color: transparent;
 }
-/* 觸控搖桿是開關，字要留著，收成圖示後看不出開或關 */
-body.header-compact #touch-joystick-btn > span:not(.btn-ic) {
-  display: inline;
-}
-body.header-compact #touch-joystick-btn {
-  width: auto;
-  padding: 0 var(--sp-3);
-}
-/* 背景切換要看得出目前是教室還是展場，不能只剩一顆太陽 */
-body.header-compact #scene-env-btn > span:not(.btn-ic) {
-  display: inline;
-}
-body.header-compact #scene-env-btn {
-  width: auto;
-  padding: 0 var(--sp-3);
-}
-
-/* 「更多」下拉（ui/headerOverflow.ts：header 溢出時依序收納低頻按鈕） */
-.header-more {
-  position: relative;
-}
-.header-more-panel {
+.header-right > .header-btn.icon-btn > span:not(.btn-ic),
+.header-more > .header-btn.icon-btn > span:not(.btn-ic) {
   display: none;
-  position: absolute;
-  top: calc(100% + var(--sp-2));
-  right: 0;
-  z-index: var(--z-modal);
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--sp-2);
-  background: var(--bg-1);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-2);
-  padding: var(--sp-2);
-  min-width: 180px;
 }
-.header-more.open .header-more-panel {
-  display: flex;
+.header-right > .header-btn.icon-btn .btn-ic,
+.header-right > .header-btn.icon-btn > svg.ic,
+.header-more > .header-btn.icon-btn .btn-ic,
+#portrait-menu-btn .btn-ic {
+  color: var(--text-1);
 }
-.header-more.open #header-more-btn {
-  background: var(--bg-3);
+.header-right > .header-btn.icon-btn.active {
+  border-color: color-mix(in srgb, var(--brand) 60%, transparent);
 }
-/* 收進面板的按鈕永遠顯示文字（蓋過 icon-only 降級），整列左對齊 */
-#header .header-more-panel .header-btn {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 0 var(--sp-3);
-}
-#header .header-more-panel .header-btn > span:not(.btn-ic) {
-  display: inline;
+:where(button, [role='tab']):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 /* 模式切換 segmented（手動 ↔ 程式；active 段由 body.mode-* 驅動） */
-.mode-toggle {
+.mode-toggle,
+.exec-switch {
   display: inline-flex;
   align-items: center;
-  flex: none; /* 空間不夠時由房間標籤縮（名稱截斷），模式切換不換行 */
+  flex: none;
   white-space: nowrap;
   height: 36px;
-  padding: var(--sp-1);
-  gap: var(--sp-1);
-  background: var(--bg-2);
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg-0);
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
 }
@@ -325,11 +274,14 @@ body.header-compact #scene-env-btn {
   align-items: center;
   height: 100%;
   padding: 0 var(--sp-3);
-  border-radius: calc(var(--r-sm) - 2px);
+  border-radius: calc(var(--r-sm) - 3px);
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--text-3);
+  color: var(--text-2);
   transition: background-color 0.18s, color 0.18s;
+}
+.mode-toggle:hover .mode-seg {
+  color: var(--text-1);
 }
 body.mode-manual .mode-seg-manual,
 body.mode-program .mode-seg-program {
@@ -341,115 +293,91 @@ body.program-running #mode-mp-toggle {
   cursor: not-allowed;
 }
 
-/* 校正按鈕：偵測到搖桿才顯示；黃色 accent 提示（不做漸層） */
-.header-btn-calib .btn-ic,
-.header-btn-calib > svg.ic {
-  color: var(--warn);
-}
-.header-btn-calib {
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-}
-body:not(.gamepad-connected):not(.ble-connected) .header-btn-calib {
-  display: none;
-}
-/* BLE 連線鈕：已連線時亮起（成功綠） */
-#connect-gamepad-btn.active {
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
-  border-color: var(--accent);
-}
-#connect-gamepad-btn.active .btn-ic,
-#connect-gamepad-btn.active > svg.ic {
-  color: var(--accent);
-}
-
-/* 帳號頭像 + 下拉 */
-#player-hud {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-#player-avatar {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: var(--r-full);
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  font-size: var(--fs-lg);
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-#player-avatar:hover {
-  background: var(--bg-3);
-  border-color: var(--brand);
-}
-#player-dropdown {
-  display: none;
-  position: fixed;
-  top: 52px;
-  right: var(--sp-4);
-  z-index: var(--z-modal);
-  flex-direction: column;
-  gap: var(--sp-2);
-  background: var(--bg-1);
-  color: var(--text-1);
-  padding: var(--sp-3) var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  min-width: 150px;
-  box-shadow: var(--shadow-2);
-}
-#player-hud.open #player-dropdown {
-  display: flex;
-}
-#player-dropdown #player-name-display {
-  font-size: var(--fs-md);
-  font-weight: 700;
-}
-#player-dropdown #player-rename,
-#player-dropdown #player-guide,
-#player-dropdown #player-logout {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  background: transparent;
-  color: var(--text-1);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  padding: 0 var(--sp-3);
-  height: 32px;
-  font-size: var(--fs-sm);
-}
-#player-dropdown #player-rename:hover,
-#player-dropdown #player-guide:hover,
-#player-dropdown #player-logout:hover {
-  background: var(--bg-3);
-}
-
-/* =============================================================================
- * 關卡選單（header 內下拉）＋計時
- * ========================================================================== */
+/* 中：目前關卡膠囊＋計時。關卡名太長時先截斷，計時永遠留著。 */
 .level-selector {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
 }
-.level-selector .chev {
-  color: var(--text-3);
+.level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 36px;
+  min-width: 0;
+  max-width: 360px;
+  padding: 0 var(--sp-2) 0 var(--sp-3);
+  background: var(--bg-2);
+  color: var(--text-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }
-.level-selector.open #level-menu-toggle {
+.level-pill:hover {
   background: var(--bg-3);
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+}
+.level-pill .btn-ic,
+.level-pill > svg.ic {
+  flex: none;
+  color: var(--text-2);
+}
+.level-pill-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-width: 0;
+  overflow: hidden;
+}
+.level-pill-id {
+  flex: none;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--brand);
+}
+.level-pill-id:empty {
+  display: none;
+}
+.level-pill-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.header-tight .level-pill-id:not(:empty) + .level-pill-name {
+  display: none;
+}
+.level-selector.open .level-pill {
+  background: var(--bg-3);
+  border-color: var(--brand);
+}
+.level-selector.locked .level-pill {
+  cursor: not-allowed;
+}
+.level-selector.locked .level-pill-ic {
+  color: var(--warn);
+}
+.level-selector.locked .chev {
+  display: none;
 }
 .header-timer {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: var(--sp-1);
+  height: 28px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-full);
   color: var(--text-3);
-  max-width: 320px;
+  max-width: 240px;
   overflow: hidden;
+}
+body.header-compact .header-timer .btn-ic {
+  display: none;
 }
 .level-selector-timer {
   font-family: var(--font-mono);
@@ -458,22 +386,26 @@ body:not(.gamepad-connected):not(.ble-connected) .header-btn-calib {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* 固定最小寬：計時跳動不改變 header 寬度（否則整排按鈕會抖、還會觸發溢出重排） */
+  /* 固定最小寬：計時跳動不改變頂列寬度（否則中間欄會抖） */
   display: inline-block;
-  min-width: 48px;
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
 }
 .level-menu-panel {
   display: none;
   position: absolute;
   top: calc(100% + var(--sp-2));
-  left: 0;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: var(--z-modal);
   background: var(--bg-1);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-2);
   padding: var(--sp-4);
+  width: max-content;
   min-width: 300px;
+  max-width: min(640px, calc(100vw - var(--sp-6)));
   /* 搖桿出現時 --joystick-band 把選單停在圓盤之上；沒設時仍是 70vh */
   max-height: min(70vh, calc(100dvh - var(--header-h, 56px) - var(--joystick-band, 0px) - var(--sp-3)));
   overflow-y: auto;
@@ -491,7 +423,6 @@ body:not(.gamepad-connected):not(.ble-connected) .header-btn-calib {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
-  max-width: 72vw;
 }
 /* 章節導覽：章名標題獨佔一列，關卡鈕在其下換行群聚 */
 .level-chapter-title {
@@ -501,8 +432,8 @@ body:not(.gamepad-connected):not(.ble-connected) .header-btn-calib {
   color: var(--text-2);
   letter-spacing: 0.05em;
   border-top: 1px solid var(--line);
-  padding-top: var(--sp-2);
-  margin-top: var(--sp-1);
+  padding-top: var(--sp-3);
+  margin-top: var(--sp-2);
 }
 .level-chapter-title:first-child {
   border-top: none;
@@ -516,7 +447,7 @@ body:not(.gamepad-connected):not(.ble-connected) .header-btn-calib {
   background: var(--bg-2);
   color: var(--text-1);
   border: 1px solid var(--line);
-  height: 32px;
+  height: 36px;
   padding: 0 var(--sp-3);
   border-radius: var(--r-sm);
   font-size: var(--fs-sm);
@@ -552,6 +483,224 @@ body:not(.gamepad-connected):not(.ble-connected) .header-btn-calib {
 }
 .level-btn.entitlement-locked:hover {
   background: var(--bg-2);
+}
+
+/* 設定面板（ui/headerOverflow.ts 開合）：四組開關，桌機兩欄 */
+.header-more {
+  position: relative;
+}
+.header-more.open #header-more-btn {
+  background: var(--bg-3);
+}
+.header-more.open #header-more-btn .btn-ic {
+  color: var(--brand);
+}
+.header-more-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: var(--z-modal);
+  grid-template-columns: repeat(2, minmax(200px, 1fr));
+  gap: var(--sp-4) var(--sp-5);
+  width: max-content;
+  max-width: calc(100vw - var(--sp-5));
+  max-height: calc(100dvh - var(--header-h, 56px) - var(--sp-5));
+  overflow-y: auto;
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  padding: var(--sp-4);
+}
+.header-more.open .header-more-panel {
+  display: grid;
+}
+@media (max-width: 560px) {
+  .header-more-panel {
+    grid-template-columns: minmax(220px, 1fr);
+  }
+}
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.settings-group-title {
+  margin: 0 0 var(--sp-1);
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+/* 面板裡的開關：整列可點、左圖示右文字；有 aria-pressed 的在最右邊畫一顆開關 */
+#header .settings-panel .header-btn {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--sp-2);
+  justify-content: flex-start;
+  border-color: transparent;
+  font-size: var(--fs-sm);
+}
+#header .settings-panel .header-btn:hover {
+  background: var(--bg-2);
+}
+#header .settings-panel .header-btn.active {
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  border-color: transparent;
+}
+#header .settings-panel .header-btn > span:not(.btn-ic) {
+  display: inline;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#header .settings-panel .header-btn[aria-pressed]::after {
+  content: '';
+  flex: none;
+  margin-left: auto;
+  width: 30px;
+  height: 18px;
+  border-radius: var(--r-full);
+  background:
+    radial-gradient(circle at 9px 9px, var(--text-1) 6px, transparent 6.5px),
+    var(--bg-3);
+  transition: background 0.18s;
+}
+#header .settings-panel .header-btn[aria-pressed='true']::after {
+  background:
+    radial-gradient(circle at 21px 9px, #fff 6px, transparent 6.5px),
+    var(--brand);
+}
+
+/* 搖桿設定：偵測到搖桿才顯示；黃色 accent 提示 */
+.header-btn-calib .btn-ic,
+.header-btn-calib > svg.ic {
+  color: var(--warn);
+}
+body:not(.gamepad-connected):not(.ble-connected) .header-btn-calib {
+  display: none;
+}
+/* BLE 連線鈕：已連線時亮起（成功綠） */
+#connect-gamepad-btn.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+#connect-gamepad-btn.active .btn-ic,
+#connect-gamepad-btn.active > svg.ic {
+  color: var(--accent);
+}
+
+/* 帳號頭像 + 下拉 */
+#player-hud {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-left: var(--sp-2);
+}
+#player-avatar {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--r-full);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#player-avatar:hover {
+  background: var(--bg-3);
+  border-color: var(--brand);
+}
+#player-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: var(--z-modal);
+  flex-direction: column;
+  gap: var(--sp-1);
+  background: var(--bg-1);
+  color: var(--text-1);
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  min-width: 180px;
+  box-shadow: var(--shadow-2);
+}
+#player-hud.open #player-dropdown {
+  display: flex;
+}
+#player-dropdown #player-name-display {
+  padding: var(--sp-2) var(--sp-2) var(--sp-2);
+  margin-bottom: var(--sp-1);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+#player-dropdown button {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  background: transparent;
+  color: var(--text-1);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  padding: 0 var(--sp-2);
+  height: 36px;
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+#player-dropdown button .btn-ic {
+  color: var(--text-2);
+}
+#player-dropdown button:hover {
+  background: var(--bg-2);
+}
+
+/* 模擬器／真機 segmented（真機段亮紅：要一眼看得出積木會控制實體飛機） */
+#exec-switch[hidden],
+#real-controls[hidden],
+#real-settings[hidden] {
+  display: none !important;
+}
+.exec-switch .exec-seg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 var(--sp-3);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--r-sm) - 3px);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.exec-switch .exec-seg:hover {
+  color: var(--text-1);
+}
+.exec-switch .exec-seg[aria-pressed='true'] {
+  background: var(--bg-3);
+  color: var(--text-1);
+}
+.exec-switch .exec-seg-real[aria-pressed='true'] {
+  background: var(--danger);
+  color: #fff;
+}
+.exec-switch.is-locked {
+  opacity: 0.5;
+}
+body.header-compact .exec-switch .exec-seg,
+body.header-compact .mode-seg {
+  padding: 0 var(--sp-2);
+}
+body.header-compact .header-left {
+  gap: var(--sp-2);
 }
 
 /* =============================================================================
@@ -608,50 +757,6 @@ body.mode-program #blockly-panel {
   gap: var(--sp-2);
   align-items: center;
   width: 100%;
-}
-#exec-switch[hidden],
-#real-controls[hidden],
-#real-settings[hidden] {
-  display: none !important;
-}
-.exec-switch {
-  display: inline-flex;
-  align-self: flex-start;
-  padding: var(--sp-1);
-  gap: var(--sp-1);
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-}
-.exec-switch .exec-seg {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 28px;
-  padding: 0 var(--sp-3);
-  background: transparent;
-  border: 0;
-  border-radius: calc(var(--r-sm) - 2px);
-  color: var(--text-3);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.exec-switch .exec-seg[aria-pressed='true'] {
-  background: var(--brand);
-  color: #fff;
-}
-.exec-switch .exec-seg-real[aria-pressed='true'] {
-  background: var(--danger);
-  color: #fff;
-}
-#header .exec-switch {
-  height: 36px;
-  align-items: center;
-  flex: none;
-}
-.exec-switch.is-locked {
-  opacity: 0.5;
 }
 .real-controls {
   display: flex;
@@ -816,7 +921,11 @@ body.real-exec #btn-run:hover:not(:disabled) {
 }
 
 /* =============================================================================
- * 3D 場景 + HUD 卡片（§3：--bg-1 92% + blur、--r-md、四角 --sp-4 安全邊距）
+ * 3D 場景 + 浮層分區（docs/design-system.md §7）
+ *   左上：任務卡（＋筆色）   上方中央：機頭引導、降落小卡、倒數、廣播（短暫）
+ *   右上：足球／大亂鬥計分   左下：操作說明（鍵盤／實體搖桿）
+ *   下方中央：飛行儀表       右下：活動
+ * 觸控時左下、右下讓給兩支搖桿，儀表夾在中間（放不下就抬到搖桿上方）。
  * ========================================================================== */
 #scene-panel {
   position: relative;
@@ -824,6 +933,9 @@ body.real-exec #btn-run:hover:not(:disabled) {
   overflow: hidden;
   min-width: 0;
   min-height: 0;
+  container: scene / size;
+  /* 場景浮層自成一層：手機程式分頁時積木區才蓋得住搖桿與儀表 */
+  isolation: isolate;
 }
 #scene-canvas {
   width: 100%;
@@ -837,11 +949,11 @@ body.real-exec #btn-run:hover:not(:disabled) {
   pointer-events: none;
 }
 
-/* HUD 卡片基底（視覺語言統一：狀態 / 任務 / 計分板 / 機頭指示同一套） */
+/* HUD 卡片基底（任務 / 儀表 / 計分板 / 操作說明同一套） */
 .hud {
-  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   padding: var(--sp-3) var(--sp-4);
@@ -874,6 +986,7 @@ body.real-exec #btn-run:hover:not(:disabled) {
 .hud-note {
   font-size: var(--fs-xs);
   color: var(--text-2);
+  line-height: 1.5;
 }
 .hud-line {
   font-size: var(--fs-sm);
@@ -894,13 +1007,11 @@ body.real-exec #btn-run:hover:not(:disabled) {
 .hud-stack > .hud {
   pointer-events: auto;
 }
-.hud-stack-tr {
+.hud-stack-tl {
   top: var(--sp-4);
-  right: var(--sp-4);
-  align-items: flex-end;
-}
-.hud-stack-tr > .hud {
-  min-width: 190px;
+  left: var(--sp-4);
+  align-items: flex-start;
+  width: min(300px, calc(100% - var(--sp-6)));
 }
 .hud-stack-bl {
   bottom: var(--sp-4);
@@ -912,57 +1023,292 @@ body.touch-joysticks .hud-stack-bl {
   bottom: calc(var(--sp-5) + 170px + var(--sp-5));
 }
 
-/* 左上：飛行狀態卡（數值 mono） */
-#status-hud {
-  position: absolute;
-  top: var(--sp-4);
-  left: var(--sp-4);
-  min-width: 190px;
+/* ---- 左上：任務卡 ---- */
+.task-hud {
+  width: 100%;
+  padding: var(--sp-3);
 }
-.stat-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-.stat-rows .row {
+.task-head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-4);
+  gap: var(--sp-2);
+  min-width: 0;
+  margin-bottom: var(--sp-1);
 }
-.stat-rows .label {
+.task-kicker {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--brand);
+}
+/* 足球／大亂鬥進行中：卡片顯示的是目前狀態（角色、分數提示），不是關卡任務 */
+.task-kicker .kicker-state,
+body.activity-active .task-kicker .kicker-task {
+  display: none;
+}
+body.activity-active .task-kicker .kicker-state {
+  display: inline;
+}
+.task-level {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-xs);
   color: var(--text-3);
 }
-.stat-rows .value {
-  font-size: var(--fs-sm);
+.task-state {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.45;
   color: var(--text-1);
-  text-align: right;
-  max-width: 220px;
+  overflow-wrap: anywhere;
 }
-.stat-rows .value.mono {
-  font-size: var(--fs-lg);
+.task-section {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line);
 }
-.stat-rows .unit {
+.task-section-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
   font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
   color: var(--text-3);
-  margin-left: var(--sp-1);
+}
+.task-count {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 
-/* 本趟飛行：狀態卡底部 2×2。離開關卡（大亂鬥／足球）整段收起。 */
+/* 任務圈進度 */
+.ring-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.ring-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--text-1) 16%, transparent);
+  transition: background-color 0.3s, box-shadow 0.3s;
+}
+.ring-dot.done {
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.ring-dot.current {
+  background: var(--warn);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--warn) 70%, transparent);
+}
+.rh-step {
+  margin-top: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-xs);
+  background: color-mix(in srgb, var(--text-1) 8%, transparent);
+  display: none;
+}
+.rh-step.active {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+  font-weight: 700;
+}
+.rh-step.done {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* passZone 步驟清單：目前這一步用品牌色左邊線，完成的打勾變綠 */
+#progress-bar .steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#progress-bar .step {
+  position: relative;
+  padding: 6px var(--sp-2) 6px 26px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-2);
+}
+#progress-bar .step::before {
+  content: '';
+  position: absolute;
+  left: var(--sp-2);
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -6px;
+  border-radius: var(--r-full);
+  border: 1.5px solid var(--text-3);
+}
+#progress-bar .step.active {
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--brand);
+  color: var(--text-1);
+  font-weight: 600;
+}
+#progress-bar .step.active::before {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 30%, transparent);
+}
+#progress-bar .step.completed {
+  color: var(--accent);
+}
+#progress-bar .step.completed::before {
+  border-color: var(--accent);
+  background:
+    no-repeat center / 8px 8px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1220' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"),
+    var(--accent);
+}
+
+/* 畫畫教室：筆色選擇列 */
+#pen-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.pen-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-full);
+  border: 2px solid var(--line);
+  padding: 0;
+}
+.pen-swatch:hover {
+  border-color: var(--text-2);
+}
+.pen-swatch.active {
+  border-color: var(--text-1);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-1) 25%, transparent);
+}
+
+/* ---- 下方中央：飛行儀表 ---- */
+#status-hud.telemetry {
+  position: absolute;
+  /* 觸控時 ui/hudLayout.ts 會把中心移到兩支搖桿的空隙正中 */
+  left: var(--dock-left, 50%);
+  bottom: var(--dock-bottom, var(--sp-4));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: calc(100% - var(--sp-6));
+  padding: 0;
+  overflow: hidden;
+}
+.tele-bar {
+  display: flex;
+  align-items: stretch;
+  order: 3;
+  min-height: 52px;
+}
+.tele-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 76px;
+  padding: var(--sp-2) var(--sp-4);
+}
+.tele-item + .tele-item {
+  border-left: 1px solid var(--line);
+}
+.tele-item .label {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.tele-item .value {
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-1);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tele-item .unit {
+  margin-left: 3px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.tele-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--line);
+  color: var(--text-2);
+}
+.tele-toggle:hover {
+  background: var(--bg-3);
+  color: var(--text-1);
+}
+.tele-toggle svg {
+  transition: transform 0.18s ease;
+}
+#status-hud.open .tele-toggle svg {
+  transform: rotate(180deg);
+}
+.tele-more {
+  display: none;
+  order: 1;
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+#status-hud.open .tele-more,
+#status-hud.settled .tele-more {
+  display: block;
+}
+.tele-more-title {
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+}
+.tele-physics {
+  order: 2;
+}
+.tele-physics:empty {
+  display: none;
+}
+.tele-physics .physics-live {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 本趟飛行：儀表展開區的 2×2。離開關卡（大亂鬥／足球）整段收起。 */
 .flight-review-live {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sp-1) var(--sp-3);
-  margin-top: var(--sp-2);
-  padding-top: var(--sp-2);
-  border-top: 1px solid var(--line);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-1) var(--sp-5);
 }
 .flight-review-live .row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   min-width: 0;
 }
 .flight-review-live .label {
@@ -975,23 +1321,26 @@ body.touch-joysticks .hud-stack-bl {
   text-align: right;
   white-space: nowrap;
 }
-.flight-review-live.is-settled {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border-radius: var(--r-sm);
+#status-hud.settled .tele-more {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   box-shadow: inset 3px 0 0 var(--accent);
 }
-body.flight-review-off #flight-review-live,
+#status-hud.settled .tele-more-title {
+  color: var(--accent);
+}
+body.flight-review-off #status-more,
+body.flight-review-off #status-more-toggle,
 body.flight-review-off #flight-review {
   display: none !important;
 }
 
-/* 降落／程式結束小卡。桌機置中靠上；直式與矮橫式改到不壓搖桿的位置（見下方媒體查詢）。 */
+/* 降落／程式結束小卡：上方置中。直式與矮橫式改由儀表展開區標示（見 ui/hud.ts）。 */
 #flight-review {
   position: absolute;
   top: var(--sp-4);
   left: 50%;
   transform: translateX(-50%);
-  width: min(280px, calc(100% - var(--sp-6) * 2));
+  width: min(300px, calc(100% - var(--sp-6) * 2));
   z-index: var(--z-hud);
 }
 #flight-review[hidden] {
@@ -1048,77 +1397,17 @@ body.flight-review-off #flight-review {
   margin: 0 0 var(--sp-3);
 }
 
-/* 任務圈進度 */
-.ring-status {
-  display: flex;
-  gap: var(--sp-2);
-  margin-top: var(--sp-2);
-}
-.ring-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--text-1) 18%, transparent);
-  transition: background-color 0.3s, box-shadow 0.3s;
-}
-.ring-dot.done {
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--accent);
-}
-.ring-dot.current {
-  background: var(--warn);
-  box-shadow: 0 0 8px var(--warn);
-}
-.rh-step {
-  margin-top: var(--sp-2);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-sm);
-  font-size: var(--fs-xs);
-  background: color-mix(in srgb, var(--text-1) 8%, transparent);
-  display: none;
-}
-.rh-step.active {
-  background: color-mix(in srgb, var(--warn) 18%, transparent);
-  color: var(--warn);
-  font-weight: 700;
-}
-.rh-step.done {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-  font-weight: 700;
-}
-
-/* passZone 步驟清單 */
-#progress-bar .steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-#progress-bar .step {
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--text-1) 8%, transparent);
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-}
-#progress-bar .step.active {
-  background: color-mix(in srgb, var(--warn) 18%, transparent);
-  color: var(--warn);
-  font-weight: 700;
-}
-#progress-bar .step.completed {
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
-}
-#progress-bar .step.completed::before {
-  content: '✓ ';
-}
-
 /* =============================================================================
- * 左下：操作說明卡（§5.2）— kbd 鍵帽 + 兩欄格線 + 分組小標 + 可收合卡頭
+ * 左下：操作說明卡（§5.2）— kbd 鍵帽 + 兩欄格線 + 可收合卡頭。
+ * 程式模式、觸控搖桿（搖桿上已寫用法）時整張不顯示。
  * ========================================================================== */
 #help-hud {
-  max-width: 300px;
+  width: 288px;
+  padding: var(--sp-3);
+}
+body.mode-program #help-hud,
+body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #help-hud {
+  display: none !important;
 }
 /* 卡頭 = 收合按鈕（沿用 .hud-title 外觀，重設 button 預設樣式） */
 .help-toggle {
@@ -1139,8 +1428,12 @@ body.flight-review-off #flight-review {
 .help-toggle .chev svg {
   transition: transform 0.18s ease;
 }
+#help-hud.collapsed {
+  width: auto;
+}
 #help-hud.collapsed .help-toggle {
   margin-bottom: 0; /* 收成一行：只剩「操作說明」+ chevron */
+  gap: var(--sp-3);
 }
 #help-hud.collapsed .help-toggle .chev svg {
   transform: rotate(-90deg);
@@ -1148,13 +1441,14 @@ body.flight-review-off #flight-review {
 #help-hud.collapsed .help-body {
   display: none;
 }
-/* kbd 鍵帽元件（§5.2：--bg-3 底、1px --line、圓角 4px、mono --fs-xs、內距 2px 8px） */
+/* kbd 鍵帽元件（§5.2：--bg-3 底、1px --line、圓角 4px、mono --fs-xs） */
 .help-body kbd {
   display: inline-block;
-  min-width: 24px;
-  padding: 2px 8px;
+  min-width: 22px;
+  padding: 1px 6px;
   background: var(--bg-3);
   border: 1px solid var(--line);
+  border-bottom-width: 2px;
   border-radius: 4px; /* §5.2 指定 4px（鍵帽專用，非控件圓角） */
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
@@ -1163,34 +1457,27 @@ body.flight-review-off #flight-review {
   text-align: center;
   white-space: nowrap;
 }
-/* 分組小標：移動｜升降・旋轉｜其他 */
-.help-group-title {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-  letter-spacing: 0.05em;
-  margin: var(--sp-2) 0 var(--sp-1);
-}
-.help-variant > .help-group-title:first-child {
-  margin-top: 0;
-}
 /* 兩欄格線：左鍵帽（右對齊、固定欄寬）→ 右動作說明 */
 .help-grid {
   display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: var(--sp-1) var(--sp-2);
+  grid-template-columns: auto 1fr;
+  gap: 6px var(--sp-3);
   align-items: center;
 }
 .help-keys {
   display: flex;
-  gap: var(--sp-1);
+  gap: 3px;
   justify-content: flex-end;
 }
 .help-desc {
   font-size: var(--fs-xs);
   color: var(--text-2);
 }
-/* 三套說明變體切換（純 CSS 分派）：
-   實體搖桿 > 畫面上的虛擬搖桿 > 鍵盤 */
+.help-desc-key {
+  color: var(--text-1);
+  font-weight: 600;
+}
+/* 三套說明變體切換（純 CSS 分派）：實體搖桿 > 畫面上的虛擬搖桿 > 鍵盤 */
 .help-variant {
   display: none;
 }
@@ -1205,43 +1492,25 @@ body.ble-connected #help-gamepad {
   display: block;
 }
 
-/* 畫畫教室：筆色選擇列 */
-#pen-swatches {
-  display: flex;
-  gap: var(--sp-2);
-}
-.pen-swatch {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-full);
-  border: 2px solid var(--line);
-  padding: 0;
-}
-.pen-swatch:hover {
-  border-color: var(--text-2);
-}
-.pen-swatch.active {
-  border-color: var(--text-1);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--text-1) 60%, transparent);
-}
-
 /* 機頭方向引導（上方置中） */
 #heading-hud {
   position: absolute;
   top: var(--sp-4);
   left: 50%;
   transform: translateX(-50%);
-  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  max-width: calc(100% - var(--sp-6) * 2);
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
+  border-radius: var(--r-full);
   box-shadow: var(--shadow-1);
   color: var(--text-1);
   padding: var(--sp-2) var(--sp-4);
   font-size: var(--fs-sm);
   pointer-events: none;
   z-index: var(--z-hud);
+  text-align: center;
 }
 #heading-hud .ok {
   color: var(--accent);
@@ -1321,8 +1590,9 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #joystick-layer
  * ========================================================================== */
 #toast {
   position: fixed;
-  bottom: var(--sp-6);
-  left: 50%;
+  /* 儀表上方；觸控與直式改到頂列下方（下面是搖桿） */
+  bottom: calc(var(--dock-bottom, var(--sp-4)) + 56px + var(--sp-3));
+  left: var(--toast-center, 50%);
   transform: translateX(-50%);
   background: var(--bg-2);
   color: var(--text-1);
@@ -1330,15 +1600,25 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #joystick-layer
   border-left: 3px solid var(--text-3);
   padding: var(--sp-2) var(--sp-4);
   border-radius: var(--r-sm);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
   font-size: var(--fs-sm);
   font-weight: 600;
+  line-height: 1.5;
   z-index: var(--z-toast);
   opacity: 0;
   transition: opacity 0.25s;
   pointer-events: none;
-  max-width: 80vw;
+  width: max-content;
+  max-width: min(80vw, 560px);
   text-align: left;
+}
+body.mode-program #toast {
+  --toast-center: calc(var(--blockly-w, 420px) + (100vw - var(--blockly-w, 420px)) / 2);
+}
+body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #toast,
+body.portrait-phone #toast {
+  bottom: auto;
+  top: calc(var(--header-h, calc(56px + env(safe-area-inset-top, 0px))) + var(--sp-3));
 }
 #toast.show {
   opacity: 1;
@@ -1623,7 +1903,12 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #joystick-layer
   justify-content: space-between;
   gap: var(--sp-3);
 }
+/* 導覽進行中：關卡說明先藏起來（一次只看一件事），導覽結束就回來 */
+body.guide-active #level-intro.show {
+  display: none;
+}
 .guide-next {
+  margin-left: auto;
   background: var(--brand);
   color: #fff;
   border: 1px solid var(--brand);
@@ -1878,25 +2163,44 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #joystick-layer
 }
 
 /* =============================================================================
- * 遊戲入口按鈕群（右下直排；「色彩 + 圖標」表達，不做漸層）
+ * 活動入口（右下）：平常一顆「活動」，點開往上列出三項；畫面太矮時往左攤成一列（ui/hudLayout.ts）。
+ * 進行中的活動直接寫在按鈕上，離開不用再找。
  * ========================================================================== */
 #entry-group {
   position: fixed;
-  right: var(--sp-4);
+  right: max(var(--sp-4), env(safe-area-inset-right, 0px));
   /* 觸控搖桿出現且畫面夠高時，TouchJoystickLayout 把這欄抬到圓盤之上 */
   bottom: var(--entry-lift, var(--sp-4));
   z-index: var(--z-overlay-btn);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
-  align-items: stretch;
+  align-items: flex-end;
 }
-/* 直式才把三顆入口收進抽屜；橫式／桌機用 contents，按鈕仍是 #entry-group 的直排子項 */
-#entry-drawer {
-  display: contents;
-}
-#entry-drawer-toggle {
+/* 程式模式不需要活動入口（進行中的活動除外，才離得開） */
+body.mode-program:not(.activity-active) #entry-group {
   display: none;
+}
+.entry-drawer {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--sp-2));
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 184px;
+  padding: var(--sp-2);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+}
+body.entry-open .entry-drawer {
+  display: flex;
+}
+#entry-group[data-open-dir='left'] .entry-drawer {
+  bottom: 0;
+  right: calc(100% + var(--sp-2));
+  flex-direction: row;
   min-width: 0;
 }
 .entry-btn {
@@ -1905,28 +2209,32 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #joystick-layer
   align-items: center;
   gap: var(--sp-2);
   height: 40px;
-  min-width: 132px;
-  padding: 0 var(--sp-4);
-  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid var(--line);
+  padding: 0 var(--sp-3);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: var(--r-sm);
   color: var(--text-1);
   font-size: var(--fs-sm);
   font-weight: 600;
-  box-shadow: var(--shadow-1);
+  white-space: nowrap;
 }
 .entry-btn .btn-ic {
   color: var(--entry-c);
 }
 .entry-btn:hover {
-  background: var(--bg-3);
-  border-color: color-mix(in srgb, var(--entry-c) 50%, transparent);
+  background: var(--bg-2);
 }
 .entry-btn.active {
-  background: color-mix(in srgb, var(--entry-c) 20%, var(--bg-1));
-  border-color: var(--entry-c);
+  background: color-mix(in srgb, var(--entry-c) 16%, transparent);
+  border-color: color-mix(in srgb, var(--entry-c) 55%, transparent);
+}
+.entry-drawer .entry-btn.active::after {
+  content: '離開';
+  margin-left: auto;
+  padding-left: var(--sp-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
 }
 .entry-soccer-mp {
   --entry-c: var(--brand);
@@ -1936,6 +2244,42 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #joystick-layer
 }
 .entry-arena {
   --entry-c: var(--danger);
+}
+/* 收合鈕：浮在場景上的玻璃按鈕 */
+#entry-drawer-toggle {
+  --entry-c: var(--warn);
+  padding: 0 var(--sp-3) 0 var(--sp-3);
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: var(--line);
+  box-shadow: var(--shadow-1);
+}
+#entry-drawer-toggle:hover {
+  background: var(--bg-2);
+}
+#entry-drawer-toggle .chev {
+  color: var(--text-3);
+}
+#entry-drawer-toggle .chev svg {
+  transition: transform 0.18s ease;
+}
+body.entry-open #entry-drawer-toggle {
+  border-color: color-mix(in srgb, var(--brand) 60%, transparent);
+}
+body.entry-open #entry-drawer-toggle .chev svg {
+  transform: rotate(180deg);
+}
+#entry-group[data-open-dir='left'] #entry-drawer-toggle .chev svg {
+  transform: rotate(-90deg);
+}
+body.entry-open #entry-group[data-open-dir='left'] #entry-drawer-toggle .chev svg {
+  transform: rotate(90deg);
+}
+/* 有活動進行中：按鈕換成該活動的顏色與名稱 */
+#entry-drawer-toggle.is-live {
+  border-color: color-mix(in srgb, var(--entry-c) 60%, transparent);
+  background: color-mix(in srgb, var(--entry-c) 18%, var(--bg-1));
 }
 
 /* =============================================================================
@@ -2941,31 +3285,26 @@ body,
   font-size: var(--fs-sm);
   font-weight: 600;
 }
+/* 搖桿連線提示：設定面板「操控」組裡的說明（不再浮在畫面上） */
 .pad-hint {
-  position: fixed;
-  left: 50%;
-  bottom: max(var(--sp-4), env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: calc(var(--z-overlay-btn) + 2);
   display: none;
-  align-items: center;
-  gap: var(--sp-3);
-  max-width: min(560px, calc(100vw - var(--sp-6)));
-  padding: var(--sp-3) var(--sp-4);
-  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-2);
-  backdrop-filter: blur(8px);
-  font-size: var(--fs-sm);
+  align-items: flex-start;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+  padding: var(--sp-2);
+  max-width: 240px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  font-size: var(--fs-xs);
   color: var(--text-2);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 .pad-hint.show {
   display: flex;
 }
 .pad-hint-ic {
   flex-shrink: 0;
+  margin-top: 1px;
   color: var(--warn);
 }
 .pad-hint-text {
@@ -2973,33 +3312,7 @@ body,
   min-width: 0;
 }
 .pad-hint-dismiss {
-  flex-shrink: 0;
-  min-height: 36px;
-  padding: 0 var(--sp-3);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line);
-  background: var(--bg-2);
-  color: var(--text-1);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-/* 虛擬搖桿出現時：提示上移，避免與搖桿區重疊 */
-body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) .pad-hint.show {
-  bottom: calc(190px + max(var(--sp-4), env(safe-area-inset-bottom, 0px)));
-}
-@media (max-width: 480px) {
-  .pad-hint {
-    flex-direction: column;
-    align-items: stretch;
-    text-align: center;
-  }
-  .pad-hint-dismiss {
-    width: 100%;
-  }
-  body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) .pad-hint.show {
-    bottom: calc(175px + max(var(--sp-3), env(safe-area-inset-bottom, 0px)));
-  }
+  display: none;
 }
 
 /* =============================================================================
@@ -3108,8 +3421,12 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) .pad-hint.show 
   0% { filter: brightness(1.4); }
   100% { filter: brightness(1); }
 }
+/* 飛行中的按鍵提示條：疊在儀表上方，不壓數字 */
+#pad-ui-hint.hud {
+  bottom: calc(var(--dock-bottom, var(--sp-4)) + 56px + var(--sp-2));
+}
 body:has(#pad-ui-hint.show) #toast.show {
-  bottom: calc(var(--sp-6) + var(--sp-6) + var(--sp-5));
+  bottom: calc(var(--dock-bottom, var(--sp-4)) + 56px + var(--sp-2) + 40px + var(--sp-2));
 }
 
 /* =============================================================================
@@ -3126,12 +3443,12 @@ body:has(#pad-ui-hint.show) #toast.show {
 
 /* =============================================================================
  * 直式手機（PortraitChrome.QUERY / STICK_PX）
- * 選單收成漢堡、活動關卡收成小按鈕；搖桿圓盤留出安全區。
+ * 頂列只留品牌、模式與選單；其餘收進選單抽屜（關卡、動作、設定、帳號一次攤開）。
+ * 搖桿圓盤留出安全區；儀表放左邊、活動放右邊，都停在操控帶上緣。
  * 橫式與桌機不進這條媒體查詢。
  * ========================================================================== */
 #portrait-menu-btn {
   display: none;
-  margin-left: auto;
 }
 
 @media (orientation: portrait) and (max-width: 520px) {
@@ -3149,11 +3466,25 @@ body:has(#pad-ui-hint.show) #toast.show {
     grid-template-rows: calc(56px + env(safe-area-inset-top, 0px)) 1fr;
   }
 
-  #portrait-menu-btn {
-    display: inline-flex;
+  #header {
+    display: flex;
+    justify-content: space-between;
+    column-gap: var(--sp-2);
+  }
+  #header .logo-rest {
+    display: none;
+  }
+  .header-left {
+    gap: var(--sp-2);
   }
 
-  /* 工具列收進抽屜，預設不佔畫面、也不蓋到搖桿 */
+  #portrait-menu-btn {
+    display: inline-flex;
+    margin-left: auto;
+    flex: none;
+  }
+
+  /* 工具區收進抽屜，預設不佔畫面、也不蓋到搖桿 */
   #header-tools {
     display: none;
   }
@@ -3170,7 +3501,7 @@ body:has(#pad-ui-hint.show) #toast.show {
     );
     overflow: auto;
     align-items: stretch;
-    gap: var(--sp-2);
+    gap: var(--sp-3);
     margin: 0;
     padding: var(--sp-3);
     background: var(--bg-1);
@@ -3178,41 +3509,82 @@ body:has(#pad-ui-hint.show) #toast.show {
     border-radius: var(--r-md);
     box-shadow: var(--shadow-2);
   }
-  body.portrait-menu-open #header-tools > .header-group,
-  body.portrait-menu-open #header-tools > .header-more,
-  body.portrait-menu-open #header-tools > #player-hud {
-    flex-wrap: wrap;
-    gap: var(--sp-2);
-    width: 100%;
-  }
-  body.portrait-menu-open #header-tools .header-sep {
-    display: none;
-  }
-  /* 蓋過窄螢幕 icon-only：抽屜裡要看得到文字 */
-  body.portrait-menu-open #header-tools .header-btn {
-    width: auto;
-    height: 36px;
-    padding: 0 var(--sp-3);
-    justify-content: flex-start;
-  }
-  body.portrait-menu-open #header-tools .header-btn > span:not(.btn-ic) {
-    display: inline;
-  }
-  body.portrait-menu-open #header-tools .exec-switch {
-    width: 100%;
-  }
-  body.portrait-menu-open #header-tools .exec-seg {
-    flex: 1;
-  }
   body.portrait-menu-open #portrait-menu-btn {
     background: var(--bg-3);
-    border-color: var(--brand);
+  }
+  /* 抽屜打開時蓋過右下活動鈕與搖桿 */
+  body.portrait-menu-open #header {
+    z-index: var(--z-modal);
+  }
+  body.portrait-menu-open .header-center,
+  body.portrait-menu-open .header-right {
+    justify-content: flex-start;
+    width: 100%;
+  }
+  body.portrait-menu-open .level-selector {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  body.portrait-menu-open .level-pill {
+    flex: 1 1 auto;
+    max-width: none;
+    height: 40px;
+  }
+  body.portrait-menu-open .level-pill-name {
+    display: inline;
+  }
+  body.portrait-menu-open .header-right {
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  body.portrait-menu-open .room-tag {
+    margin-right: 0;
+  }
+  body.portrait-menu-open .header-right > .header-btn.icon-btn {
+    width: auto;
+    padding: 0 var(--sp-3);
+    border-color: var(--line);
+  }
+  body.portrait-menu-open .header-right > .header-btn.icon-btn > span:not(.btn-ic) {
+    display: inline;
+  }
+  body.portrait-menu-open #player-hud {
+    margin-left: auto;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  /* 設定在抽屜裡直接攤開，不用再點一次 */
+  body.portrait-menu-open #header-more {
+    order: 10;
+    width: 100%;
+  }
+  body.portrait-menu-open #header-more-btn {
+    display: none;
+  }
+  body.portrait-menu-open #header-more-panel {
+    display: grid;
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-3) var(--sp-2);
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    padding: var(--sp-3) 0 0;
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  body.portrait-menu-open .pad-hint {
+    max-width: none;
   }
   /* 下拉改在抽屜裡往下長，避免 absolute 面板掉進搖桿區 */
   body.portrait-menu-open .level-menu-panel,
-  body.portrait-menu-open .header-more-panel,
   body.portrait-menu-open #player-dropdown {
     position: static;
+    transform: none;
     top: auto;
     right: auto;
     left: auto;
@@ -3221,6 +3593,9 @@ body:has(#pad-ui-hint.show) #toast.show {
     width: 100%;
     max-height: 240px;
     box-shadow: none;
+  }
+  body.portrait-menu-open .level-menu-panel {
+    flex-basis: 100%;
   }
 
   /* 虛擬搖桿：縮小、左右分開，底緣讓出 home indicator */
@@ -3236,27 +3611,37 @@ body:has(#pad-ui-hint.show) #toast.show {
     right: max(var(--sp-3), env(safe-area-inset-right, 0px));
   }
 
-  /* 活動關卡：預設只留一顆小按鈕，貼在操控帶上緣 */
+  /* 活動：一顆小按鈕貼在操控帶上緣右側，選單往上開 */
   #entry-group {
-    flex-direction: column-reverse;
     right: max(var(--sp-3), env(safe-area-inset-right, 0px));
     bottom: var(--portrait-control-band);
-    align-items: flex-end;
   }
-  #entry-drawer-toggle {
-    display: inline-flex;
+
+  /* 儀表：操控帶上緣左側（右側是活動鈕） */
+  #status-hud.telemetry {
+    left: max(var(--sp-3), env(safe-area-inset-left, 0px));
+    bottom: var(--portrait-control-band);
+    transform: none;
+    max-width: calc(100vw - var(--sp-3) * 2 - 120px);
   }
-  #entry-drawer {
-    display: none;
+  .tele-bar {
+    min-height: 44px;
   }
-  body.entry-open #entry-drawer {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-    align-items: stretch;
+  .tele-item {
+    min-width: 0;
+    padding: var(--sp-1) var(--sp-3);
   }
-  body.entry-open #entry-drawer-toggle {
-    border-color: var(--brand);
+  .tele-item .value {
+    font-size: var(--fs-md);
+  }
+  .tele-toggle {
+    width: 36px;
+  }
+  .tele-more {
+    padding: var(--sp-2) var(--sp-3);
+  }
+  .flight-review-live {
+    gap: var(--sp-1) var(--sp-3);
   }
 
   /* 直式預設先讓到左下。SoccerFeelLayout 進場後會改成真正的空位。 */
@@ -3271,100 +3656,228 @@ body:has(#pad-ui-hint.show) #toast.show {
     z-index: var(--z-hud);
   }
 
-  /* 右上的足球分數／大亂鬥卡只拿右半邊：桌機的 min-width 220 會壓進左邊的狀態卡 */
-  .hud-fixed {
-    top: calc(56px + env(safe-area-inset-top, 0px) + var(--sp-4));
-    min-width: 0;
-    width: min(176px, calc(50vw - var(--sp-6)));
-    max-width: min(176px, calc(50vw - var(--sp-6)));
+  /* 任務卡：平常拿整排；有足球／大亂鬥計分時只拿左半邊 */
+  .hud-stack-tl {
+    top: var(--sp-3);
+    left: max(var(--sp-3), env(safe-area-inset-left, 0px));
+    width: calc(100% - var(--sp-3) * 2);
   }
-
-  /* 左右各半（用 vw，不能用會把絕對定位父層撐塌的百分比）。
-     第二張回顧卡會壓到操作說明，直式改標在狀態卡裡。 */
-  #status-hud,
-  .hud-stack-tr {
-    width: min(176px, calc(50vw - var(--sp-6)));
-    max-width: min(176px, calc(50vw - var(--sp-6)));
+  body.activity-active .hud-stack-tl {
+    width: min(176px, calc(50vw - var(--sp-5)));
   }
-  #status-hud,
-  .hud-stack-tr > .hud {
-    min-width: 0;
-    max-width: 100%;
-  }
-  #status-hud {
+  .task-hud {
     padding: var(--sp-2) var(--sp-3);
   }
-  /* 真實物理儀表：半寬卡片放不下兩欄，改一欄，標籤不折行（基本樣式寫在檔案後面，用 id 提高權重） */
+  .task-state {
+    font-size: var(--fs-sm);
+  }
+  .task-section {
+    margin-top: var(--sp-2);
+    padding-top: var(--sp-2);
+  }
+  /* 步驟只留現在這一步（數量看右上的 0/2） */
+  #progress-bar .step:not(.active) {
+    display: none;
+  }
+
+  /* 右上的足球分數／大亂鬥卡只拿右半邊 */
+  .hud-fixed {
+    top: calc(56px + env(safe-area-inset-top, 0px) + var(--sp-3));
+    right: max(var(--sp-3), env(safe-area-inset-right, 0px));
+    min-width: 0;
+    width: min(176px, calc(50vw - var(--sp-5)));
+    max-width: min(176px, calc(50vw - var(--sp-5)));
+  }
+  /* 真實物理儀表：卡片窄，改一欄、標籤不折行 */
   #status-hud .physics-grid {
     grid-template-columns: 1fr;
   }
   #status-hud .physics-live .label {
     white-space: nowrap;
   }
-  .flight-review-live {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--sp-1) var(--sp-2);
-    overflow: visible;
-  }
-  .flight-review-live .row {
-    flex: 0 0 auto;
-    min-width: max-content;
-    gap: var(--sp-1);
-  }
-  .flight-review-live .label,
-  .flight-review-live .value {
-    white-space: nowrap;
-    font-size: var(--fs-xs);
-  }
   #flight-review {
     display: none !important;
   }
-
-  #toast {
-    bottom: calc(var(--portrait-control-band) + var(--sp-3));
-  }
-  body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) .pad-hint.show {
-    bottom: calc(var(--portrait-control-band) + var(--sp-3));
+}
+@media (orientation: portrait) and (max-width: 380px) {
+  .tele-heading {
+    display: none;
   }
 }
 
-/* 矮橫式：狀態卡左側已被抬高的操作說明佔住，本趟數字改成頂部中央一行，不另開卡、不壓搖桿。 */
+/* 矮橫式（手機橫拿）：降落小卡改由儀表展開區標示，不另開卡、不壓搖桿 */
 @media (orientation: landscape) and (max-height: 520px) {
   #flight-review {
     display: none !important;
   }
-  /* backdrop-filter 會把 fixed 鎖在狀態卡裡，這一行要相對整個視窗 */
-  #status-hud {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+  .hud-stack-tl {
+    top: var(--sp-3);
+    left: max(var(--sp-3), env(safe-area-inset-left, 0px));
+    width: min(260px, calc(40% - var(--sp-3)));
   }
-  #flight-review-live {
-    position: fixed;
-    top: calc(56px + var(--sp-2));
-    left: 300px;
-    transform: none;
-    width: min(320px, calc(100vw - 300px - 210px));
-    max-width: min(320px, calc(100vw - 300px - 210px));
-    margin: 0;
+  .task-hud {
+    padding: var(--sp-2) var(--sp-3);
+  }
+  .task-state {
+    font-size: var(--fs-sm);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  /* 只放得下一行：有步驟時只留目前這一步，任務說明收起來 */
+  .task-hud.has-steps .task-state {
+    display: none;
+  }
+  .task-section {
+    margin-top: var(--sp-1);
+    padding-top: 0;
+    border-top: 0;
+  }
+  .task-section-title {
+    margin-bottom: var(--sp-1);
+  }
+  #progress-bar .step:not(.active) {
+    display: none;
+  }
+  .tele-bar {
+    min-height: 44px;
+  }
+  .tele-item {
+    min-width: 0;
     padding: var(--sp-1) var(--sp-3);
+  }
+  .tele-item .value {
+    font-size: var(--fs-md);
+  }
+  /* 右上足球分數／大亂鬥卡：矮畫面縮小，抬起的活動鈕才放得下 */
+  .hud-fixed {
+    top: calc(56px + var(--sp-2));
+    padding: var(--sp-2) var(--sp-3);
+    min-width: 0;
+    width: min(220px, 30vw);
+  }
+  .soccer-score {
+    font-size: var(--fs-xl);
+  }
+}
+
+/* =============================================================================
+ * 程式模式版面
+ *   桌機／橫式：左積木、右場景，中間把手可拖曳（寬度記在這台裝置）
+ *   平板直式：上場景、下積木
+ *   手機直式、矮橫式：「積木｜飛行畫面」分頁，按執行自動切到飛行畫面
+ * ========================================================================== */
+.program-tabs {
+  display: none;
+}
+#program-splitter {
+  display: none;
+}
+body.mode-program #program-splitter {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: var(--z-overlay-btn);
+  cursor: col-resize;
+  touch-action: none;
+}
+body.mode-program #program-splitter::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: var(--r-full);
+  background: var(--bg-3);
+  transition: background-color 0.18s;
+}
+body.mode-program #program-splitter:hover::after,
+body.program-resizing #program-splitter::after {
+  background: var(--brand);
+}
+body.program-resizing,
+body.program-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+@media (orientation: portrait) and (min-width: 521px) and (max-width: 1100px) {
+  body.mode-program #app {
+    grid-template-columns: 1fr;
+    grid-template-rows: 56px minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+  body.mode-program #scene-panel {
+    grid-row: 2;
+  }
+  body.mode-program #blockly-panel {
+    grid-row: 3;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+    animation: none;
+  }
+  body.mode-program #program-splitter {
+    display: none;
+  }
+  body.mode-program #toast {
+    --toast-center: 50%;
+  }
+}
+
+/* 手機直式與矮橫式（手機橫拿）：左右擺不下積木＋場景＋搖桿，改成分頁 */
+@media (orientation: portrait) and (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
+  body.mode-program #app {
+    grid-template-columns: 1fr;
+    grid-template-rows: calc(56px + env(safe-area-inset-top, 0px)) 44px minmax(0, 1fr);
+  }
+  body.mode-program .program-tabs {
     display: flex;
-    flex-wrap: nowrap;
-    gap: var(--sp-1) var(--sp-3);
-    background: color-mix(in srgb, var(--bg-1) 92%, transparent);
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    box-shadow: var(--shadow-1);
-    z-index: var(--z-hud);
+    grid-row: 2;
+    background: var(--bg-0);
+    border-bottom: 1px solid var(--line);
   }
-  #flight-review-live .row {
-    flex: 0 1 auto;
-    gap: var(--sp-1);
+  .program-tab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    background: transparent;
+    border: 0;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    font-weight: 600;
   }
-  #flight-review-live .label,
-  #flight-review-live .value {
-    white-space: nowrap;
-    font-size: var(--fs-xs);
+  .program-tab[aria-selected='true'] {
+    color: var(--text-1);
+    box-shadow: inset 0 -2px 0 var(--brand);
+  }
+  .program-tab[aria-selected='true'] .btn-ic {
+    color: var(--brand);
+  }
+  body.mode-program #scene-panel,
+  body.mode-program #blockly-panel {
+    grid-row: 3;
+    grid-column: 1;
+  }
+  body.mode-program #blockly-panel {
+    z-index: 2;
+    border-right: 0;
+    animation: none;
+  }
+  body.mode-program.program-view-scene #blockly-panel {
+    display: none;
+  }
+  body.mode-program #program-splitter {
+    display: none;
+  }
+  body.mode-program #toast {
+    --toast-center: 50%;
   }
 }
 
@@ -3510,4 +4023,50 @@ body.physics-real .real-only {
 }
 body.physics-real .arcade-only {
   display: none;
+}
+
+/* =============================================================================
+ * Blockly 深色外觀（主題色在 blockly/index.ts；這裡只管分類列與縮放鈕）
+ * 分類名不放 emoji，靠左側色條分辨。
+ * ========================================================================== */
+#blockly-div .blocklyToolboxDiv,
+#blockly-div .blocklyToolbox {
+  background-color: var(--bg-1);
+  border-right: 1px solid var(--line);
+  padding: var(--sp-2) 0;
+}
+#blockly-div .blocklyTreeRow,
+#blockly-div .blocklyToolboxCategory > .blocklyTreeRow {
+  height: 36px;
+  line-height: 36px;
+  margin: 2px var(--sp-2) 2px 0;
+  padding-right: var(--sp-3);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+#blockly-div .blocklyTreeRow:not(.blocklyTreeSelected):hover {
+  background-color: var(--bg-3);
+}
+#blockly-div .blocklyTreeLabel {
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-1);
+}
+#blockly-div .blocklyTreeSelected .blocklyTreeLabel {
+  color: #fff;
+}
+#blockly-div .blocklyTreeIcon {
+  display: none;
+}
+#blockly-div .blocklyZoom > image,
+#blockly-div .blocklyZoom > svg > image {
+  opacity: 0.5;
+  filter: invert(1);
+}
+#blockly-div .blocklyZoom > image:hover {
+  opacity: 0.8;
+}
+#blockly-div .blocklyTrash {
+  opacity: 0.5;
+  filter: invert(1);
 }

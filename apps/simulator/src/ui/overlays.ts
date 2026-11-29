@@ -909,6 +909,11 @@ export function initOverlays(): void {
   bus.on('level-cleared', () => {
     $('level-intro')?.classList.remove('show');
     document.querySelectorAll('.level-btn').forEach((b) => b.classList.remove('active'));
+    // 進足球／大亂鬥：關卡膠囊改成「選擇關卡」，點開可直接回關卡
+    const id = $('level-current-id');
+    const name = $('level-current-name');
+    if (id) id.textContent = '';
+    if (name) name.textContent = '選擇關卡';
   });
   $('level-intro-start')?.addEventListener('click', () => armLevelStart());
 
@@ -958,9 +963,8 @@ export function initOverlays(): void {
     $('level-selector')?.classList.toggle('locked', locked);
     const toggle = $('level-menu-toggle');
     if (toggle) {
-      toggle.innerHTML = locked
-        ? `${iconHtml('lock')}<span>關卡</span>`
-        : `${iconHtml('map')}<span>關卡</span><span class="btn-ic chev">${iconHtml('chevron-down')}</span>`;
+      const ic = toggle.querySelector<HTMLElement>('.level-pill-ic');
+      if (ic) ic.innerHTML = iconHtml(locked ? 'lock' : 'map');
       toggle.title = locked ? '老師已鎖定關卡選擇' : '選擇關卡';
     }
     if (locked) closeLevelMenu();
@@ -1044,6 +1048,12 @@ export function initOverlays(): void {
     document
       .querySelectorAll('.level-btn')
       .forEach((b) => b.classList.toggle('active', b.getAttribute('data-level') === level.id));
+    // 頂列中間的關卡膠囊：編號 + 名稱
+    const id = $('level-current-id');
+    const name = $('level-current-name');
+    if (id) id.textContent = level.id;
+    if (name) name.textContent = level.name;
+    $('level-menu-toggle')?.setAttribute('aria-label', `目前關卡 ${level.id} ${level.name}，點擊選擇關卡`);
   });
   const closeLevelMenu = (): void => {
     $('level-selector')?.classList.remove('open');

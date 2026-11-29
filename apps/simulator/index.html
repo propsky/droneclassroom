@@ -11,88 +11,106 @@
 </head>
 <body class="mode-manual">
 <div id="app">
-    <!-- ===== Header：左（logo + 模式切換 segmented）／中空／右（工具按鈕群組） ===== -->
+    <!-- ===== 頂列：左（品牌＋模式）｜中（目前關卡＋計時）｜右（房間、回家、暫停、設定、頭像） =====
+         版面規則見 docs/design-system.md §7。常用的留在頂列，其餘開關全部收進「設定」面板。 -->
     <header id="header">
         <div class="header-left">
-            <div class="logo">CREAFLY<span class="accent">.</span></div>
+            <div class="logo" aria-label="CREAFLY">C<span class="logo-rest">REAFLY</span><span class="accent">.</span></div>
             <button id="mode-mp-toggle" class="mode-toggle" title="切換 手動 ↔ 程式 模式">
                 <span class="mode-seg mode-seg-manual">手動</span>
                 <span class="mode-seg mode-seg-program">程式</span>
             </button>
-            <div class="subtitle">無人機教育模擬器 · Blockly 程式化飛行</div>
-            <!-- 房間標籤（room_joined 後顯示：房名 · 房碼；點擊換房） -->
-            <button id="room-tag" class="room-tag" title="換房間" style="display:none;">
-                <span class="btn-ic" data-icon="users"></span>
-                <span id="room-tag-name" class="room-tag-name"></span>
-                <span id="room-tag-code" class="room-tag-code"></span>
-            </button>
-        </div>
-        <button id="portrait-menu-btn" class="header-btn portrait-menu-btn" type="button" aria-expanded="false" aria-controls="header-tools" title="選單">
-            <span class="btn-ic" data-icon="menu"></span><span>選單</span>
-        </button>
-        <div id="header-tools" class="header-right">
-            <!-- 模擬器／真機：手動與程式模式都看得到。真機連線鈕仍在程式面板。 -->
-            <div class="header-group">
-                <div id="exec-switch" class="exec-switch" role="group" aria-label="飛行目標" hidden>
-                    <button type="button" id="exec-sim" class="exec-seg" aria-pressed="true" title="模擬器：飛機只在畫面裡動">模擬器</button>
-                    <button type="button" id="exec-real" class="exec-seg exec-seg-real" aria-pressed="false" title="真機：到程式模式連線後，積木會控制實體飛機。手動搖桿與鍵盤仍只飛畫面">真機</button>
-                </div>
+            <!-- 模擬器／真機：手動與程式模式都看得到（切到真機要一眼看得出來）。真機連線鈕仍在程式面板。 -->
+            <div id="exec-switch" class="exec-switch" role="group" aria-label="飛行目標" hidden>
+                <button type="button" id="exec-sim" class="exec-seg" aria-pressed="true" title="模擬器：飛機只在畫面裡動">模擬器</button>
+                <button type="button" id="exec-real" class="exec-seg exec-seg-real" aria-pressed="false" title="真機：到程式模式連線後，積木會控制實體飛機。手動搖桿與鍵盤仍只飛畫面">真機</button>
             </div>
-            <span class="header-sep" aria-hidden="true"></span>
-            <!-- 群組 1：關卡 / 回家 -->
-            <div class="header-group">
+        </div>
+        <button id="portrait-menu-btn" class="header-btn icon-btn portrait-menu-btn" type="button" aria-expanded="false" aria-controls="header-tools" title="選單">
+            <span class="btn-ic" data-icon="menu" data-icon-size="20"></span><span class="sr-only">選單</span>
+        </button>
+        <div id="header-tools" class="header-tools">
+            <!-- 中：目前關卡（點開選關）＋計時 -->
+            <div class="header-center">
                 <div id="level-selector" class="level-selector">
-                    <button id="level-menu-toggle" class="header-btn" title="選擇關卡">
-                        <span class="btn-ic" data-icon="map"></span><span>關卡</span><span class="btn-ic chev" data-icon="chevron-down"></span>
+                    <button id="level-menu-toggle" class="level-pill" title="選擇關卡" aria-haspopup="true">
+                        <span class="btn-ic level-pill-ic" data-icon="map"></span>
+                        <span class="level-pill-text"><span id="level-current-id" class="level-pill-id"></span><span id="level-current-name" class="level-pill-name">選擇關卡</span></span>
+                        <span class="btn-ic chev" data-icon="chevron-down"></span>
                     </button>
-                    <span class="header-timer"><span class="btn-ic" data-icon="timer"></span><span class="level-selector-timer" id="level-timer">0.0s</span></span>
+                    <span class="header-timer" title="本關計時"><span class="btn-ic" data-icon="timer"></span><span class="level-selector-timer" id="level-timer">0.0s</span></span>
                     <div class="level-menu-panel">
                         <div class="level-selector-title">選擇關卡</div>
                         <div class="level-selector-btns" id="level-selector-btns"></div>
                     </div>
                 </div>
-                <button id="home-btn" class="header-btn" title="一鍵飛回起飛墊"><span class="btn-ic" data-icon="home"></span><span>回家</span></button>
-                <button id="pause-btn" class="header-btn" title="暫停 / 繼續（鍵盤 P）"><span class="btn-ic" data-icon="pause"></span><span>暫停</span></button>
-                <button id="physics-btn" class="header-btn" type="button" aria-pressed="false" title="切換飛行物理：簡易（放開就停）／真實（有重力，自己控油門）。只在一般關卡生效"><span class="btn-ic" data-icon="atom"></span><span>物理：簡易</span></button>
             </div>
-            <span class="header-sep" aria-hidden="true"></span>
-            <!-- 群組 2：音效 / 音樂 / 視角 -->
-            <div class="header-group">
-                <button id="mute-btn" class="header-btn" title="開關音效"><span class="btn-ic" data-icon="volume"></span><span>音效</span></button>
-                <button id="music-btn" class="header-btn" title="開關背景音樂"><span class="btn-ic" data-icon="music"></span><span>音樂：關</span></button>
-                <button id="motor-btn" class="header-btn" type="button" aria-pressed="false" title="開關馬達聲（照飛機的動作嗡嗡響）"><span class="btn-ic" data-icon="fan"></span><span>馬達聲：關</span></button>
-                <button id="view-btn" class="header-btn" title="切換視角：第三人稱 / 考證視角 / 第一人稱（鍵盤 C）"><span class="btn-ic" data-icon="eye"></span><span>視角：第三人稱</span></button>
-                <button id="scene-env-btn" class="header-btn" type="button" title="切換背景：教室 / 展場"><span class="btn-ic" data-icon="sun"></span><span>背景：教室</span></button>
-                <button id="scale-ref-btn" class="header-btn" type="button" aria-pressed="false" title="顯示 1 公尺格線、距離標籤和課桌椅，看出場地和無人機有多大"><span class="btn-ic" data-icon="ruler"></span><span>比例尺：關</span></button>
-            </div>
-            <span class="header-sep" aria-hidden="true"></span>
-            <!-- 群組 3：搖桿 / 校正 / 全螢幕 -->
-            <div class="header-group">
-                <button id="touch-joystick-btn" class="header-btn" type="button" aria-pressed="false" title="顯示畫面上的虛擬搖桿"><span class="btn-ic" data-icon="hand"></span><span>觸控搖桿</span></button>
-                <button id="connect-gamepad-btn" class="header-btn" title="用藍牙連線 pyController 實體搖桿（需 HTTPS；iPad 請用 Bluefy）"><span class="btn-ic" data-icon="bluetooth"></span><span>連線搖桿</span></button>
-                <button id="calib-fab" class="header-btn header-btn-calib" title="搖桿設定與校正（連線後出現）"><span class="btn-ic" data-icon="settings"></span><span>搖桿</span></button>
-                <button id="fullscreen-btn" class="header-btn" title="全螢幕（iPad / 桌機）"><span class="btn-ic" data-icon="expand"></span><span>全螢幕</span></button>
-            </div>
-            <!-- 「更多」下拉：header 塞不下時由 ui/headerOverflow.ts 把低頻按鈕收進來（平常隱藏） -->
-            <div id="header-more" class="header-more" style="display:none;">
-                <button id="header-more-btn" class="header-btn" title="更多工具"><span class="btn-ic" data-icon="more-h"></span><span>更多</span></button>
-                <div id="header-more-panel" class="header-more-panel"></div>
-            </div>
-            <span class="header-sep" aria-hidden="true"></span>
-            <!-- 群組 4：帳號頭像（emoji 頭像屬內容層，保留） -->
-            <div id="player-hud" style="display:none;">
-                <button id="player-avatar" title="帳號"><span id="player-avatar-emoji">🙂</span></button>
-                <div id="player-dropdown">
-                    <span id="player-name-display"></span>
-                    <button id="player-rename" title="改名"><span class="btn-ic" data-icon="pencil"></span><span>改名</span></button>
-                    <button id="player-guide" title="重看新手引導"><span class="btn-ic" data-icon="map"></span><span>新手引導</span></button>
-                    <!-- 有學生帳號 token 時才顯示（ui/overlays.ts syncAccountUi） -->
-                    <button id="player-classes" title="加入或離開班級、切換進度" style="display:none;"><span>我的班級</span></button>
-                    <button id="player-logout" title="登出學生帳號，回訪客模式" style="display:none;"><span class="btn-ic" data-icon="log-out"></span><span>登出帳號</span></button>
+            <!-- 右：房間、飛行動作、設定、頭像 -->
+            <div class="header-right">
+                <!-- 房間標籤（room_joined 後顯示：房名 · 房碼；點擊換房） -->
+                <button id="room-tag" class="room-tag" title="換房間" style="display:none;">
+                    <span class="btn-ic" data-icon="users"></span>
+                    <span id="room-tag-name" class="room-tag-name"></span>
+                    <span id="room-tag-code" class="room-tag-code"></span>
+                </button>
+                <button id="home-btn" class="header-btn icon-btn" title="一鍵飛回起飛墊"><span class="btn-ic" data-icon="home"></span><span>回家</span></button>
+                <button id="pause-btn" class="header-btn icon-btn" title="暫停 / 繼續（鍵盤 P）"><span class="btn-ic" data-icon="pause"></span><span>暫停</span></button>
+                <!-- 設定：所有開關分四組收在這裡（直式抽屜裡直接攤開） -->
+                <div id="header-more" class="header-more">
+                    <button id="header-more-btn" class="header-btn icon-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="header-more-panel" title="設定：視角、物理、搖桿、背景、聲音"><span class="btn-ic" data-icon="settings"></span><span>設定</span></button>
+                    <div id="header-more-panel" class="header-more-panel settings-panel" role="group" aria-label="設定">
+                        <section class="settings-group" aria-labelledby="settings-flight-title">
+                            <h3 id="settings-flight-title" class="settings-group-title">飛行</h3>
+                            <button id="view-btn" class="header-btn" title="切換視角：第三人稱 / 考證視角 / 第一人稱（鍵盤 C）"><span class="btn-ic" data-icon="eye"></span><span>視角：第三人稱</span></button>
+                            <button id="physics-btn" class="header-btn" type="button" aria-pressed="false" title="切換飛行物理：簡易（放開就停）／真實（有重力，自己控油門）。只在一般關卡與足球生效"><span class="btn-ic" data-icon="atom"></span><span>物理：簡易</span></button>
+                            <button id="scale-ref-btn" class="header-btn" type="button" aria-pressed="false" title="顯示 1 公尺格線、距離標籤和課桌椅，看出場地和無人機有多大"><span class="btn-ic" data-icon="ruler"></span><span>比例尺：關</span></button>
+                        </section>
+                        <section class="settings-group" aria-labelledby="settings-control-title">
+                            <h3 id="settings-control-title" class="settings-group-title">操控</h3>
+                            <button id="touch-joystick-btn" class="header-btn" type="button" aria-pressed="false" title="顯示畫面上的虛擬搖桿"><span class="btn-ic" data-icon="hand"></span><span>觸控搖桿</span></button>
+                            <button id="connect-gamepad-btn" class="header-btn" title="用藍牙連線 pyController 實體搖桿（需 HTTPS；iPad 請用 Bluefy）"><span class="btn-ic" data-icon="bluetooth"></span><span>連線搖桿</span></button>
+                            <button id="calib-fab" class="header-btn header-btn-calib" title="搖桿設定與校正（連線後出現）"><span class="btn-ic" data-icon="gamepad"></span><span>搖桿設定</span></button>
+                            <!-- 搖桿連線提示：放在操控組裡當說明，不再自己跳出來蓋畫面 -->
+                            <div id="pad-hint" class="pad-hint" role="note">
+                                <span class="pad-hint-ic btn-ic" data-icon="gamepad"></span>
+                                <span id="pad-hint-text" class="pad-hint-text"></span>
+                                <button type="button" id="pad-hint-dismiss" class="pad-hint-dismiss">知道了</button>
+                            </div>
+                        </section>
+                        <section class="settings-group" aria-labelledby="settings-view-title">
+                            <h3 id="settings-view-title" class="settings-group-title">畫面</h3>
+                            <button id="scene-env-btn" class="header-btn" type="button" title="切換背景：教室 / 展場"><span class="btn-ic" data-icon="sun"></span><span>背景：教室</span></button>
+                            <button id="fullscreen-btn" class="header-btn" title="全螢幕（iPad / 桌機）"><span class="btn-ic" data-icon="expand"></span><span>全螢幕</span></button>
+                        </section>
+                        <section class="settings-group" aria-labelledby="settings-sound-title">
+                            <h3 id="settings-sound-title" class="settings-group-title">聲音</h3>
+                            <button id="mute-btn" class="header-btn" title="開關音效"><span class="btn-ic" data-icon="volume"></span><span>音效</span></button>
+                            <button id="music-btn" class="header-btn" title="開關背景音樂"><span class="btn-ic" data-icon="music"></span><span>音樂：關</span></button>
+                            <button id="motor-btn" class="header-btn" type="button" aria-pressed="false" title="開關馬達聲（照飛機的動作嗡嗡響）"><span class="btn-ic" data-icon="fan"></span><span>馬達聲：關</span></button>
+                        </section>
+                    </div>
+                </div>
+                <!-- 帳號頭像（emoji 頭像屬內容層，保留） -->
+                <div id="player-hud" style="display:none;">
+                    <button id="player-avatar" title="帳號"><span id="player-avatar-emoji">🙂</span></button>
+                    <div id="player-dropdown">
+                        <span id="player-name-display"></span>
+                        <button id="player-rename" title="改名"><span class="btn-ic" data-icon="pencil"></span><span>改名</span></button>
+                        <button id="player-guide" title="重看新手引導"><span class="btn-ic" data-icon="map"></span><span>新手引導</span></button>
+                        <!-- 有學生帳號 token 時才顯示（ui/overlays.ts syncAccountUi） -->
+                        <button id="player-classes" title="加入或離開班級、切換進度" style="display:none;"><span class="btn-ic" data-icon="users"></span><span>我的班級</span></button>
+                        <button id="player-logout" title="登出學生帳號，回訪客模式" style="display:none;"><span class="btn-ic" data-icon="log-out"></span><span>登出帳號</span></button>
+                    </div>
                 </div>
             </div>
         </div>
     </header>
+
+    <!-- 直式手機程式模式：積木與飛行畫面分頁（按「執行」自動切到飛行畫面） -->
+    <div id="program-tabs" class="program-tabs" role="tablist" aria-label="程式模式畫面">
+        <button type="button" id="program-tab-code" class="program-tab" role="tab" aria-selected="true" aria-controls="blockly-panel"><span class="btn-ic" data-icon="puzzle"></span><span>積木</span></button>
+        <button type="button" id="program-tab-scene" class="program-tab" role="tab" aria-selected="false" aria-controls="scene-panel"><span class="btn-ic" data-icon="eye"></span><span>飛行畫面</span></button>
+    </div>
 
     <!-- ===== Blockly 面板 ===== -->
     <div id="blockly-panel">
@@ -131,54 +149,48 @@
     <!-- ===== 3D 場景 ===== -->
     <div id="scene-panel">
         <canvas id="scene-canvas"></canvas>
+        <div id="program-splitter" role="separator" aria-orientation="vertical" aria-label="拖曳調整積木區寬度" title="拖曳調整積木區寬度"></div>
         <div id="joystick-layer">
             <div id="joystick-left" class="joystick-zone">
-                <div class="joystick-label">⬆ 升降 / ↔ 旋轉</div>
+                <div class="joystick-label"><span class="arcade-only">升降・轉向</span><span class="real-only">油門・轉向</span></div>
             </div>
             <div id="joystick-right" class="joystick-zone">
-                <div class="joystick-label">⬆ 前後 / ↔ 左右</div>
+                <div class="joystick-label">前後・左右</div>
             </div>
         </div>
+        <!-- 場景浮層：左上任務、左下操作提示、下方中央儀表（右上留給足球／大亂鬥計分，右下是活動） -->
         <div id="scene-overlay">
-            <!-- 左上：飛行狀態卡 -->
-            <div id="status-hud" class="hud">
-                <div class="hud-title">飛行狀態</div>
-                <div class="stat-rows">
-                    <div class="row"><span class="label">高度</span><span class="value mono"><span id="hud-alt">0.0</span><span class="unit">m</span></span></div>
-                    <div class="row"><span class="label">速度</span><span class="value mono"><span id="hud-spd">0.0</span><span class="unit">m/s</span></span></div>
-                    <div class="row"><span class="label">機頭</span><span class="value mono" id="hud-heading">前 ↑</span></div>
-                    <div class="row"><span class="label">狀態</span><span class="value" id="hud-state">待命</span></div>
-                    <div class="row"><span class="label">模式</span><span class="value" id="hud-mode">手動</span></div>
+            <!-- 左上：任務卡（目前要做什麼）＋筆色 -->
+            <div id="task-stack" class="hud-stack hud-stack-tl">
+                <div id="task-hud" class="hud task-hud">
+                    <div class="task-head">
+                        <span class="task-kicker"><span class="kicker-task">任務</span><span class="kicker-state">狀態</span></span>
+                        <span id="task-level" class="task-level"></span>
+                    </div>
+                    <div class="task-state" id="hud-state" aria-live="polite">待命</div>
+                    <div id="mission-hud" class="task-section" style="display:none;">
+                        <div class="task-section-title">穿過圈圈 <span class="task-count mono"><span id="rings-passed">0</span>/<span id="rings-total">3</span></span></div>
+                        <div class="ring-status" id="ring-dots"></div>
+                        <div id="returnhome-step" class="rh-step" style="display:none;"></div>
+                    </div>
+                    <div id="progress-bar" class="task-section" style="display:none;">
+                        <div class="task-section-title">過關步驟 <span class="task-count progress-text mono" id="progress-text">0/0</span></div>
+                        <div class="steps" id="progress-steps"></div>
+                    </div>
+                    <div id="balloon-hud" class="task-section" style="display:none;">
+                        <div class="task-section-title">氣球 <span class="task-count mono" id="balloon-count">0/0</span></div>
+                        <div class="hud-note">任意順序 · 不計時 · 全戳破就完成</div>
+                    </div>
                 </div>
-                <div id="flight-review-live" class="flight-review-live" aria-label="本趟飛行">
-                    <div class="row"><span class="label">空中</span><span class="value mono" id="hud-air">0.0 秒</span></div>
-                    <div class="row"><span class="label" title="飛行路徑長（含升降）。與降落卡、過關卡的「飛行距離」是同一個數">距離</span><span class="value mono" id="hud-dist" title="飛行路徑長（公尺）">0.0 m</span></div>
-                    <div class="row"><span class="label" title="最高速度（公尺／秒）">極速</span><span class="value mono" id="hud-top" title="公尺／秒">0.0</span></div>
-                    <div class="row"><span class="label">最高</span><span class="value mono" id="hud-ceil">0.0 m</span></div>
-                </div>
-            </div>
-            <!-- 右上：任務卡堆疊（同角多卡 --sp-3 垂直堆疊，禁止重疊） -->
-            <div class="hud-stack hud-stack-tr">
-                <div id="mission-hud" class="hud" style="display:none;">
-                    <div class="hud-title">關卡進度</div>
-                    <div class="hud-line">已穿過 <span class="mono" id="rings-passed">0</span> / <span class="mono" id="rings-total">3</span> 個圈</div>
-                    <div class="ring-status" id="ring-dots"></div>
-                    <div id="returnhome-step" class="rh-step" style="display:none;"></div>
-                </div>
-                <div id="progress-bar" class="hud" style="display:none;">
-                    <div class="hud-title">過關步驟 <span class="progress-text mono" id="progress-text">0/0</span></div>
-                    <div class="steps" id="progress-steps"></div>
-                </div>
-                <div id="balloon-hud" class="hud" style="display:none;">
-                    <div class="hud-title">氣球 <span class="mono" id="balloon-count">0/0</span></div>
-                    <div class="hud-note">任意順序 · 不計時 · 全戳破就完成</div>
+                <!-- 畫畫教室：筆色選擇列（關卡 JSON 有 penColors 才顯示；手動飛行也能換色畫） -->
+                <div id="pen-bar" class="hud pen-bar" style="display:none;">
+                    <div class="hud-title">筆色</div>
+                    <div id="pen-swatches"></div>
                 </div>
             </div>
-            <!-- 左下：控制說明 / 筆色（與右下遊戲入口分欄，不重疊） -->
+            <!-- 左下：操作說明（鍵盤／實體搖桿才顯示；觸控時搖桿上已寫用法） -->
             <div class="hud-stack hud-stack-bl">
-                <!-- 操作說明卡（§5.2）：kbd 鍵帽 + 兩欄格線 + 分組小標；卡頭可收合（localStorage 記憶）。
-                     三套說明變體以 body class 切換（純 CSS，見 style.css）：
-                     gamepad-connected > touch-joysticks > 鍵盤（預設） -->
+                <!-- 三套說明變體以 body class 切換（純 CSS）：gamepad-connected > touch-joysticks > 鍵盤（預設） -->
                 <div id="help-hud" class="hud">
                     <button id="help-hud-toggle" class="hud-title help-toggle" type="button" aria-expanded="true" aria-controls="help-body">
                         <span>操作說明</span><span class="btn-ic chev" data-icon="chevron-down"></span>
@@ -186,63 +198,55 @@
                     <div id="help-body" class="help-body">
                         <!-- 鍵盤（預設） -->
                         <div id="help-keyboard" class="help-variant">
-                            <div class="help-group-title">移動</div>
                             <div class="help-grid">
-                                <span class="help-keys"><kbd>W</kbd><kbd>S</kbd></span><span class="help-desc">前進 / 後退</span>
-                                <span class="help-keys"><kbd>A</kbd><kbd>D</kbd></span><span class="help-desc">左飛 / 右飛</span>
-                            </div>
-                            <div class="help-group-title">升降・旋轉</div>
-                            <div class="help-grid">
-                                <span class="help-keys"><kbd>↑</kbd><kbd>↓</kbd></span><span class="help-desc"><span class="arcade-only">上升 / 下降（地面 ↑ 起飛）</span><span class="real-only">加 / 減油門（放開會保持）</span></span>
-                                <span class="help-keys"><kbd>←</kbd><kbd>→</kbd></span><span class="help-desc">旋轉機頭</span>
-                            </div>
-                            <div class="help-group-title">其他</div>
-                            <div class="help-grid">
+                                <span class="help-keys"><kbd>↑</kbd><kbd>↓</kbd></span><span class="help-desc help-desc-key"><span class="arcade-only">升降（地面按 ↑ 起飛）</span><span class="real-only">加 / 減油門（放開會保持）</span></span>
+                                <span class="help-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="help-desc">前後左右</span>
+                                <span class="help-keys"><kbd>←</kbd><kbd>→</kbd></span><span class="help-desc">轉機頭</span>
                                 <span class="help-keys"><kbd>Space</kbd></span><span class="help-desc">緊急停止</span>
-                                <span class="help-keys"><kbd>C</kbd></span><span class="help-desc">切換視角</span>
+                                <span class="help-keys"><kbd>C</kbd><kbd>P</kbd></span><span class="help-desc">切換視角・暫停</span>
                             </div>
                         </div>
-                        <!-- 觸控虛擬搖桿（body.touch-joysticks） -->
+                        <!-- 觸控虛擬搖桿（body.touch-joysticks；預設不顯示整張卡，見 style.css） -->
                         <div id="help-joystick" class="help-variant">
-                            <div class="help-group-title">移動</div>
                             <div class="help-grid">
-                                <span class="help-keys"><kbd>右桿 ↕</kbd></span><span class="help-desc">前進 / 後退</span>
-                                <span class="help-keys"><kbd>右桿 ↔</kbd></span><span class="help-desc">左飛 / 右飛</span>
-                            </div>
-                            <div class="help-group-title">升降・旋轉</div>
-                            <div class="help-grid">
-                                <span class="help-keys"><kbd>左桿 ↕</kbd></span><span class="help-desc"><span class="arcade-only">上升 / 下降（推上起飛）</span><span class="real-only">加 / 減油門（放開會保持）</span></span>
-                                <span class="help-keys"><kbd>左桿 ↔</kbd></span><span class="help-desc">旋轉機頭</span>
+                                <span class="help-keys"><kbd>左桿 ↕</kbd></span><span class="help-desc help-desc-key"><span class="arcade-only">上升 / 下降（推上起飛）</span><span class="real-only">加 / 減油門（放開會保持）</span></span>
+                                <span class="help-keys"><kbd>左桿 ↔</kbd></span><span class="help-desc">轉機頭</span>
+                                <span class="help-keys"><kbd>右桿</kbd></span><span class="help-desc">前後左右</span>
                             </div>
                         </div>
                         <!-- 實體搖桿（body.gamepad-connected 優先） -->
                         <div id="help-gamepad" class="help-variant">
-                            <div class="help-group-title">移動</div>
                             <div class="help-grid">
-                                <span class="help-keys"><kbd>右桿 ↕</kbd></span><span class="help-desc">前進 / 後退</span>
-                                <span class="help-keys"><kbd>右桿 ↔</kbd></span><span class="help-desc">左飛 / 右飛</span>
-                            </div>
-                            <div class="help-group-title">升降・旋轉</div>
-                            <div class="help-grid">
-                                <span class="help-keys"><kbd>左桿 ↕</kbd></span><span class="help-desc"><span class="arcade-only">上升 / 下降</span><span class="real-only">加 / 減油門（放開會保持）</span></span>
-                                <span class="help-keys"><kbd>左桿 ↔</kbd></span><span class="help-desc">旋轉機頭</span>
-                            </div>
-                            <div class="help-group-title">其他</div>
-                            <div class="help-grid">
-                                <span class="help-keys"><kbd>A</kbd></span><span class="help-desc">起飛（選單＝確認）</span>
-                                <span class="help-keys"><kbd>B</kbd></span><span class="help-desc">降落（選單＝返回）</span>
+                                <span class="help-keys"><kbd>左桿 ↕</kbd></span><span class="help-desc help-desc-key"><span class="arcade-only">上升 / 下降</span><span class="real-only">加 / 減油門（放開會保持）</span></span>
+                                <span class="help-keys"><kbd>左桿 ↔</kbd></span><span class="help-desc">轉機頭</span>
+                                <span class="help-keys"><kbd>右桿</kbd></span><span class="help-desc">前後左右</span>
+                                <span class="help-keys"><kbd>A</kbd><kbd>B</kbd></span><span class="help-desc">起飛・降落</span>
                                 <span class="help-keys"><kbd>X</kbd></span><span class="help-desc">重置</span>
-                                <span class="help-keys"><kbd>START</kbd></span><span class="help-desc">暫停 / 繼續</span>
-                                <span class="help-keys"><kbd>Y</kbd></span><span class="help-desc">開關卡選單</span>
+                                <span class="help-keys"><kbd>START</kbd><kbd>Y</kbd></span><span class="help-desc">暫停・關卡選單</span>
                             </div>
                         </div>
                     </div>
                 </div>
-                <!-- 畫畫教室：筆色選擇列（關卡 JSON 有 penColors 才顯示；手動飛行也能換色畫） -->
-                <div id="pen-bar" class="hud" style="display:none;">
-                    <div class="hud-title">筆色</div>
-                    <div id="pen-swatches"></div>
+            </div>
+            <!-- 下方中央：飛行儀表（高度、速度、機頭；展開看本趟數字，真實物理時多一條油門） -->
+            <div id="status-hud" class="hud telemetry">
+                <div id="status-more" class="tele-more">
+                    <div class="tele-more-title">本趟飛行</div>
+                    <div id="flight-review-live" class="flight-review-live" aria-label="本趟飛行">
+                        <div class="row"><span class="label">空中</span><span class="value mono" id="hud-air">0.0 秒</span></div>
+                        <div class="row"><span class="label" title="飛行路徑長（含升降）。與降落卡、過關卡的「飛行距離」是同一個數">距離</span><span class="value mono" id="hud-dist" title="飛行路徑長（公尺）">0.0 m</span></div>
+                        <div class="row"><span class="label" title="最高速度（公尺／秒）">極速</span><span class="value mono" id="hud-top" title="公尺／秒">0.0</span></div>
+                        <div class="row"><span class="label">最高</span><span class="value mono" id="hud-ceil">0.0 m</span></div>
+                    </div>
                 </div>
+                <div id="status-physics" class="tele-physics"></div>
+                <div class="tele-bar">
+                    <div class="tele-item"><span class="label">高度</span><span class="value mono"><span id="hud-alt">0.0</span><span class="unit">m</span></span></div>
+                    <div class="tele-item"><span class="label">速度</span><span class="value mono"><span id="hud-spd">0.0</span><span class="unit">m/s</span></span></div>
+                    <div class="tele-item tele-heading"><span class="label">機頭</span><span class="value mono" id="hud-heading">前 ↑</span></div>
+                    <button type="button" id="status-more-toggle" class="tele-toggle" aria-expanded="false" aria-controls="status-more" title="展開本趟飛行數字"><span class="btn-ic" data-icon="chevron-up"></span></button>
+                </div>
+                <span id="hud-mode" hidden>手動</span>
             </div>
             <div id="heading-hud" style="display:none;"></div>
             <!-- 降落 / 程式結束的本趟小卡。過關時改由結算 modal 顯示，不跟這張疊。 -->
@@ -427,16 +431,16 @@
     </div>
 </div>
 
-<!-- 遊戲入口（右下）。直式收成「活動」小按鈕，預設收合；橫式／桌機維持三顆直排。 -->
+<!-- 活動入口（右下）：平常只有一顆「活動」，點開才列出足球與大亂鬥；進行中時按鈕直接顯示目前活動。 -->
 <div id="entry-group">
-    <button id="entry-drawer-toggle" class="entry-btn entry-drawer-toggle" type="button" aria-expanded="false" aria-controls="entry-drawer" title="活動關卡">
-        <span class="btn-ic" data-icon="flag"></span><span>活動</span>
-    </button>
-    <div id="entry-drawer" class="entry-drawer">
-        <button id="soccer-mp-btn" class="entry-btn entry-soccer-mp" title="多人足球對戰：前鋒穿對方圓環得分"><span class="btn-ic" data-icon="flag"></span><span>足球對戰</span></button>
-        <button id="soccer-btn" class="entry-btn entry-soccer" title="足球自由練習：從正面進門就累加分數"><span class="btn-ic" data-icon="target"></span><span>足球練習</span></button>
-        <button id="arena-btn" class="entry-btn entry-arena" title="多人大亂鬥：全班一起搶氣球 / 鬼抓人"><span class="btn-ic" data-icon="users"></span><span>大亂鬥</span></button>
+    <div id="entry-drawer" class="entry-drawer" role="menu" aria-label="活動">
+        <button id="soccer-mp-btn" class="entry-btn entry-soccer-mp" role="menuitem" title="多人足球對戰：前鋒穿對方圓環得分"><span class="btn-ic" data-icon="flag"></span><span>足球對戰</span></button>
+        <button id="soccer-btn" class="entry-btn entry-soccer" role="menuitem" title="足球自由練習：從正面進門就累加分數"><span class="btn-ic" data-icon="target"></span><span>足球練習</span></button>
+        <button id="arena-btn" class="entry-btn entry-arena" role="menuitem" title="多人大亂鬥：全班一起搶氣球 / 鬼抓人"><span class="btn-ic" data-icon="users"></span><span>大亂鬥</span></button>
     </div>
+    <button id="entry-drawer-toggle" class="entry-btn entry-drawer-toggle" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="entry-drawer" title="活動：足球、大亂鬥">
+        <span class="btn-ic entry-toggle-ic" data-icon="trophy"></span><span id="entry-toggle-label">活動</span><span class="btn-ic chev" data-icon="chevron-up"></span>
+    </button>
 </div>
 
 <!-- 飛行手感（練習／對戰都顯示；三檔定高 + 選配無定高） -->
@@ -521,13 +525,6 @@
             <button type="button" id="pad-settings-close" class="pad-btn-secondary">關閉</button>
         </div>
     </div>
-</div>
-
-<!-- 搖桿連線提示（未連線時底部顯示；可關閉） -->
-<div id="pad-hint" class="pad-hint" role="status">
-    <span class="pad-hint-ic btn-ic" data-icon="gamepad"></span>
-    <span id="pad-hint-text" class="pad-hint-text"></span>
-    <button type="button" id="pad-hint-dismiss" class="pad-hint-dismiss">知道了</button>
 </div>
 
 <!-- 通道對應（狀態機在 src/input/channelMap.ts、渲染在 src/ui/calibrationOverlay.ts） -->

@@ -110,6 +110,7 @@ export class SoccerFeelLayout {
   static visibleBoxes(doc: Document, self: HTMLElement): FeelBox[] {
     const ids = [
       'header',
+      'task-hud',
       'status-hud',
       'soccer-hud',
       'arena-hud',

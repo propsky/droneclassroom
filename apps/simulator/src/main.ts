@@ -52,6 +52,8 @@ import { initRealToolbar } from './ui/realToolbar';
 import { TouchJoystickToggle } from './ui/touchJoystickToggle';
 import { initHeaderOverflow } from './ui/headerOverflow';
 import { PortraitChrome } from './ui/portraitChrome';
+import { HudLayout } from './ui/hudLayout';
+import { ProgramLayout } from './ui/programLayout';
 import { TouchJoystickLayout } from './ui/touchJoystickLayout';
 import { initLevelComplete } from './ui/levelComplete';
 import { initCalibrationOverlay } from './ui/calibrationOverlay';
@@ -251,8 +253,24 @@ const doToggleView = (): void => syncViewButton(cameraRig.toggleView());
 // 進出足球會自動換視角（預設考證），按鈕文字跟著改
 bus.on('camera-view-changed', () => syncViewButton(cameraRig.view()));
 document.getElementById('view-btn')?.addEventListener('click', doToggleView);
-PortraitChrome.init(); // 直式：先收起選單／活動關卡，虛擬搖桿才量得到縮後的區域
+PortraitChrome.init(); // 直式：先收起選單，虛擬搖桿才量得到縮後的區域
+HudLayout.init(); // 儀表展開、右下活動選單、頂列彈出面板一次只開一個、儀表讓位搖桿
+ProgramLayout.init(); // 程式模式：積木區寬度把手、直式手機分頁
 registerJoystickLayout(() => TouchJoystickLayout.apply(document));
+// 任務卡長高（換關、步驟變多）、場景大小改變（切程式分頁）、右上計分卡出現：搖桿重新讓位
+{
+  const relayoutSticks = (): void => TouchJoystickLayout.apply(document);
+  const ro = new ResizeObserver(relayoutSticks);
+  const stack = document.getElementById('task-stack');
+  const scenePanel = document.getElementById('scene-panel');
+  if (stack) ro.observe(stack);
+  if (scenePanel) ro.observe(scenePanel);
+  // 右上計分卡出現／消失：抬起的活動鈕不能壓到它
+  for (const id of ['soccer-hud', 'arena-hud']) {
+    const el = document.getElementById(id);
+    if (el) ro.observe(el);
+  }
+}
 initInputs({ toggleView: doToggleView });
 TouchJoystickToggle.init();
 initCalibrationOverlay(); // 搖桿校正精靈 overlay（在 initInputs 之後：狀態機已就緒）

@@ -48,16 +48,31 @@ export async function waitForFlightReady(page: Page): Promise<void> {
 }
 
 /**
- * 工具列按鈕：寬度不夠時會被收進「更多」（ui/headerOverflow.ts，例如 iPad 直式）。
- * 在「更多」裡就先打開面板，回傳按鈕 locator。
+ * 頂列「設定」面板裡的開關（視角、物理、搖桿、背景、聲音……）。
+ * 桌機與橫式：先打開設定面板；直式手機：設定在選單抽屜裡直接攤開。
+ * 頂列上本來就看得到的按鈕（回家、暫停）直接回傳。
  */
 export async function headerButton(page: Page, id: string) {
   const btn = page.locator(`#${id}`);
   await expect(btn).toBeAttached();
-  const inMore = await btn.evaluate((el) => !!el.closest('#header-more-panel'));
-  if (inMore && !(await page.locator('#header-more').evaluate((el) => el.classList.contains('open')))) {
-    await page.locator('#header-more-btn').click();
+  if (await btn.isVisible()) return btn;
+  const menu = page.locator('#portrait-menu-btn');
+  if (await menu.isVisible()) {
+    if (!(await page.locator('body').evaluate((b) => b.classList.contains('portrait-menu-open')))) await menu.click();
+  } else {
+    const inPanel = await btn.evaluate((el) => !!el.closest('#header-more-panel'));
+    if (inPanel && !(await page.locator('#header-more').evaluate((el) => el.classList.contains('open')))) {
+      await page.locator('#header-more-btn').click();
+    }
   }
+  await expect(btn).toBeVisible();
+  return btn;
+}
+
+/** 右下活動選單裡的按鈕（足球對戰／足球練習／大亂鬥）：選單收著就先打開 */
+export async function activityButton(page: Page, id: 'soccer-mp-btn' | 'soccer-btn' | 'arena-btn') {
+  const btn = page.locator(`#${id}`);
+  if (!(await btn.isVisible())) await page.locator('#entry-drawer-toggle').click();
   await expect(btn).toBeVisible();
   return btn;
 }

@@ -73,15 +73,24 @@ async function pushStickUp(page: Page, id: string): Promise<{ y: number; z: numb
   return pos;
 }
 
+/** 右下「活動」鈕點得到；打開後三項都點得到，搖桿也沒被選單蓋住。 */
 async function entryButtonIsClickable(page: Page): Promise<void> {
-  const btn = page.locator('#soccer-mp-btn');
-  await expect(btn).toBeVisible();
-  const hit = await btn.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const node = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return !!(node && (node === el || el.contains(node)));
-  });
-  expect(hit).toBe(true);
+  const clickable = (sel: string) =>
+    page.locator(sel).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const node = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!(node && (node === el || el.contains(node)));
+    });
+  await expect(page.locator('#entry-drawer-toggle')).toBeVisible();
+  expect(await clickable('#entry-drawer-toggle')).toBe(true);
+  await page.locator('#entry-drawer-toggle').click();
+  for (const id of ['#soccer-mp-btn', '#soccer-btn', '#arena-btn']) {
+    await expect(page.locator(id)).toBeVisible();
+    expect(await clickable(id), id).toBe(true);
+  }
+  await expectSticksClear(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#soccer-mp-btn')).toBeHidden();
 }
 
 test.describe('觸控筆電：虛擬搖桿不被蓋住', () => {
@@ -159,19 +168,17 @@ test.describe('橫式手機維持工具列', () => {
     viewport: { width: 844, height: 390 },
   });
 
-  test('844×390 三顆活動鈕留在右下，搖桿內縮後仍可點', async ({ page }) => {
+  test('844×390 活動鈕停在右桿上方，搖桿直徑仍大於 160 且可點', async ({ page }) => {
     await guestLogin(page, '橫式');
     await expect(page.locator('body')).not.toHaveClass(/portrait-phone/);
     await expect(page.locator('#portrait-menu-btn')).toBeHidden();
     await expect(page.locator('#header-tools')).toBeVisible();
-    await expect(page.locator('#soccer-mp-btn')).toBeVisible();
-    await expect(page.locator('#soccer-btn')).toBeVisible();
-    await expect(page.locator('#arena-btn')).toBeVisible();
     const stickWidth = await page.locator('#joystick-left').evaluate((el) => el.getBoundingClientRect().width);
     expect(stickWidth).toBeGreaterThan(160);
-    const entry = await page.locator('#entry-group').boundingBox();
-    expect(entry).toBeTruthy();
-    expect(entry!.y + entry!.height).toBeGreaterThan(300);
+    const entry = await page.locator('#entry-drawer-toggle').boundingBox();
+    const stick = await page.locator('#joystick-right').boundingBox();
+    expect(entry && stick).toBeTruthy();
+    expect(entry!.y + entry!.height).toBeLessThanOrEqual(stick!.y);
     await expectSticksClear(page);
     await entryButtonIsClickable(page);
   });

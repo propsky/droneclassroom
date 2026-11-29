@@ -90,7 +90,7 @@ export function createSceneWorld(canvas: HTMLCanvasElement): SceneWorld {
   // ---- 地面 ----
   const ground = MeshBuilder.CreateGround('ground', { width: 120, height: 120 }, scene);
   const groundMat = new StandardMaterial('groundMat', scene);
-  groundMat.diffuseColor = hex(0x4fbe6e);
+  groundMat.diffuseColor = hex(0x3d9a5a); // 草地：比舊版暗一階，介面卡片與格線在上面比較清楚
   groundMat.specularColor = new Color3(0.05, 0.05, 0.05);
   ground.material = groundMat;
   ground.receiveShadows = true;

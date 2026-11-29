@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { headerButton } from './helpers';
+import { activityButton, headerButton } from './helpers';
 
 /**
  * 第二、三章補測。
@@ -138,7 +138,7 @@ test.describe('第二、三章', () => {
   });
 });
 
-test('首次導覽不擋住開始鈕', async ({ page }) => {
+test('首次導覽先跑完，關卡說明才出現、開始鈕可點', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.addInitScript(() => {
@@ -147,14 +147,17 @@ test('首次導覽不擋住開始鈕', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 1000 });
   await page.goto('/?level=2-1&guide=1');
   await guest(page, '導覽');
-  await expect(page.locator('#level-intro')).toBeVisible();
+  // 一次只看一件事：導覽先跑，關卡說明先藏著；跳過導覽後說明回來，開始鈕可點
   const guide = page.locator('#guide-root');
   await expect(guide, errors.join('\n') || '導覽沒有出現').toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#level-intro')).toBeHidden();
   await expect(guide.locator('.guide-skip')).toBeVisible();
-  expect(await startIsClickable(page), '導覽擋住開始鈕').toBe('');
+  await guide.locator('.guide-skip').click();
+  await expect(guide).toBeHidden();
+  await expect(page.locator('#level-intro')).toBeVisible();
+  expect(await startIsClickable(page), '開始鈕被擋住').toBe('');
   await page.locator('#level-intro-start').click();
   await expect(page.locator('#level-intro')).toBeHidden();
-  await expect(guide).toBeVisible();
 });
 
 test.describe('足球練習飛行手感不擋操作', () => {
@@ -177,11 +180,10 @@ test.describe('足球練習飛行手感不擋操作', () => {
       await guest(page, '手感');
       const feel = page.locator('#soccer-feel');
       await expect(feel).toBeVisible({ timeout: 15_000 });
-      const toggle = page.locator('#touch-joystick-btn');
-      if (await toggle.isVisible()) {
-        const on = await toggle.getAttribute('aria-pressed');
-        if (on !== 'true') await toggle.click();
-      }
+      const toggle = await headerButton(page, 'touch-joystick-btn');
+      if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+      // 收起設定（直式是選單抽屜）再量
+      await page.keyboard.press('Escape');
       await page.waitForTimeout(200);
       const feelBox = await feel.boundingBox();
       expect(feelBox).toBeTruthy();
@@ -303,7 +305,7 @@ test.describe('足球視角與開場倒數', () => {
     await start.click();
     const overlay = page.locator('#countdown-overlay');
     await expect(overlay).toHaveText('2', { timeout: 3_000 });
-    await page.locator('#soccer-btn').click();
+    await (await activityButton(page, 'soccer-btn')).click();
     await expect.poll(() => page.evaluate(() => window.CREAFLY.practiceState.active)).toBe(true);
     await expect(overlay).not.toHaveClass(/show/, { timeout: 1_000 });
     await page.waitForTimeout(2_500);
@@ -317,7 +319,7 @@ test.describe('足球視角與開場倒數', () => {
     await expect(view).toContainText('跟隨視角');
 
     // 離開足球：回到進場前的第三人稱
-    await page.locator('#soccer-btn').click();
+    await (await activityButton(page, 'soccer-btn')).click();
     await expect.poll(() => page.evaluate(() => window.CREAFLY.practiceState.active)).toBe(false);
     await expect(view).toContainText('第三人稱');
   });

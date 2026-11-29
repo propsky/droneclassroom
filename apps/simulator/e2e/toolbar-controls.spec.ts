@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { guestLogin, skipOnboarding } from './helpers';
+import { guestLogin, headerButton, skipOnboarding } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await skipOnboarding(page);
@@ -12,7 +12,7 @@ async function openToolsIfPortrait(page: import('@playwright/test').Page): Promi
   }
 }
 
-test.describe('頂部工具列：模擬器／真機與觸控搖桿', () => {
+test.describe('頂部工具列：模擬器／真機與觸控搖桿（設定面板）', () => {
   test('手動模式就能看到模擬器／真機，切到程式也還在', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await guestLogin(page, '工具列');
@@ -48,9 +48,7 @@ test.describe('頂部工具列：模擬器／真機與觸控搖桿', () => {
     if (showByDevice) await expect(stick).toBeVisible();
     else await expect(stick).toBeHidden();
 
-    await openToolsIfPortrait(page);
-    const toggle = page.locator('#touch-joystick-btn');
-    await expect(toggle).toBeVisible();
+    const toggle = await headerButton(page, 'touch-joystick-btn');
     await toggle.click();
     const afterClick = await page.evaluate(() => document.body.classList.contains('touch-joysticks'));
     expect(afterClick).toBe(!showByDevice);

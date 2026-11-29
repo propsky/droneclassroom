@@ -95,12 +95,16 @@ test.describe('直式虛擬搖桿不被浮層蓋住', () => {
       await expect(page.locator('#level-selector-btns .level-btn').first()).toBeVisible();
       await expectSticksClear(page);
 
+      // 活動選單是彈出式：重新進場後收著，點一下又能打開
       await enterFlight(page);
+      await expect(page.locator('#soccer-mp-btn')).toBeHidden();
+      await page.locator('#entry-drawer-toggle').click();
       await expect(page.locator('#soccer-mp-btn')).toBeVisible();
+      await expectSticksClear(page);
     });
   }
 
-  test('橫式與桌機維持原工具列與活動入口', async ({ page }) => {
+  test('橫式與桌機：頂列攤開、活動選單點開後三項都可點、搖桿不被蓋', async ({ page }) => {
     for (const viewport of [
       { width: 844, height: 390 },
       { width: 1280, height: 800 },
@@ -109,11 +113,16 @@ test.describe('直式虛擬搖桿不被浮層蓋住', () => {
       await enterFlight(page);
       await expect(page.locator('body')).not.toHaveClass(/portrait-phone/);
       await expect(page.locator('#portrait-menu-btn')).toBeHidden();
-      await expect(page.locator('#entry-drawer-toggle')).toBeHidden();
       await expect(page.locator('#header-tools')).toBeVisible();
-      await expect(page.locator('#soccer-mp-btn')).toBeVisible();
-      await expect(page.locator('#soccer-btn')).toBeVisible();
-      await expect(page.locator('#arena-btn')).toBeVisible();
+      await expect(page.locator('#level-menu-toggle')).toBeVisible();
+      await expect(page.locator('#entry-drawer-toggle')).toBeVisible();
+      await page.locator('#entry-drawer-toggle').click();
+      for (const id of ['soccer-mp-btn', 'soccer-btn', 'arena-btn']) {
+        await expect(page.locator(`#${id}`)).toBeVisible();
+      }
+      await expectSticksClear(page);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#soccer-mp-btn')).toBeHidden();
       const width = await page.locator('#joystick-left').evaluate((el) => el.getBoundingClientRect().width);
       expect(width).toBeGreaterThan(160);
     }

@@ -65,8 +65,9 @@ function compactReview(): boolean {
   return !!window.matchMedia?.('(orientation: landscape) and (max-height: 520px)').matches;
 }
 
+/** 直式／矮橫式降落後：儀表展開區轉綠，標示「這趟結束了」（不另開一張卡） */
 function markLiveSettled(on: boolean): void {
-  $('flight-review-live')?.classList.toggle('is-settled', on);
+  $('status-hud')?.classList.toggle('settled', on);
 }
 
 function hideFlightReviewCard(): void {
@@ -100,7 +101,26 @@ export function showToast(msg: string, kind = ''): void {
   }, 2500);
 }
 
-/** 操作說明卡：卡頭點擊收合（收成一行「操作說明」+ chevron），狀態記 localStorage */
+function readLs(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeLs(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* 私密視窗：這次有效就好 */
+  }
+}
+
+/**
+ * 操作說明卡：卡頭點擊收合（收成一行「操作說明」+ chevron），狀態記 localStorage。
+ * 學生還沒自己動過開關時，第一次成功起飛又降落後自動收起（會飛了就不用一直佔畫面）。
+ */
 function initHelpCollapse(): void {
   const hud = $('help-hud');
   const toggle = $('help-hud-toggle');
@@ -109,13 +129,20 @@ function initHelpCollapse(): void {
     hud.classList.toggle('collapsed', collapsed);
     toggle.setAttribute('aria-expanded', String(!collapsed));
   };
-  apply(localStorage.getItem(LS_HELP_COLLAPSED) === '1');
+  apply(readLs(LS_HELP_COLLAPSED) === '1');
   toggle.addEventListener('click', () => {
     const collapsed = !hud.classList.contains('collapsed');
-    localStorage.setItem(LS_HELP_COLLAPSED, collapsed ? '1' : '0');
+    writeLs(LS_HELP_COLLAPSED, collapsed ? '1' : '0');
     apply(collapsed);
   });
+  autoCollapseHelp = (): void => {
+    if (readLs(LS_HELP_COLLAPSED) !== null) return;
+    writeLs(LS_HELP_COLLAPSED, '1');
+    apply(true);
+  };
 }
+
+let autoCollapseHelp: () => void = () => undefined;
 
 export function initHud(): void {
   initHelpCollapse();
@@ -132,6 +159,12 @@ export function initHud(): void {
   });
 
   bus.on('level-loaded', ({ level }) => {
+    const taskLevel = $('task-level');
+    if (taskLevel) taskLevel.textContent = `${level.id} ${level.name}`;
+    // 矮橫式只放得下一行：有步驟就只顯示目前這一步（見 style.css）
+    const task = $('task-hud');
+    task?.classList.toggle('has-steps', !!level.passZones?.length);
+    task?.classList.toggle('has-rings', !!level.rings?.length);
     document.body.classList.remove(REVIEW_OFF);
     blockPostFlight = false;
     wasFlying = false;
@@ -176,6 +209,9 @@ export function initHud(): void {
 
   // 關卡清除（進大亂鬥）：關卡相關 HUD 全部收起
   bus.on('level-cleared', () => {
+    const taskLevel = $('task-level');
+    if (taskLevel) taskLevel.textContent = '';
+    $('task-hud')?.classList.remove('has-steps', 'has-rings');
     document.body.classList.add(REVIEW_OFF);
     hideFlightReviewCard();
     ['mission-hud', 'progress-bar', 'balloon-hud', 'returnhome-step', 'heading-hud', 'pen-bar'].forEach(
@@ -391,6 +427,7 @@ export function updateHudFrame(): void {
     markLiveSettled(false);
   }
   if (wasFlying && !flying && !blockPostFlight) showFlightReviewCard(FlightReview.snapshot());
+  if (wasFlying && !flying) autoCollapseHelp();
   wasFlying = flying;
 
   updateHeadingGuide();

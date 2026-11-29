@@ -31,7 +31,8 @@ const $ = (id: string): HTMLElement | null => document.getElementById(id);
 
 /** 狀態卡底部的儀表（第一次需要時才建，簡易物理的人看不到） */
 function buildGauge(): HTMLElement | null {
-  const card = $('status-hud');
+  // 儀表卡裡專門留給油門的一格（在數字列上方）；舊版面沒有這格就掛在卡片尾端
+  const card = $('status-physics') ?? $('status-hud');
   if (!card) return null;
   const el = document.createElement('div');
   el.id = 'physics-live';

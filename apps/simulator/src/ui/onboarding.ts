@@ -10,16 +10,19 @@ import { GuidePlacement, type GuideRect } from './guidePlacement';
 const LS_DONE = 'creafly_guide_done_v1';
 
 interface Step {
-  /** 目標元素 id；null = 置中卡片（無高亮） */
-  target: string | null;
+  /** 目標元素 id（陣列 = 依序取第一個看得到的）；null = 置中卡片（無高亮） */
+  target: string | string[] | null;
   title: string;
   body: string;
 }
 
+/** 導覽進行中：關卡說明先藏起來，一次只看一件事；導覽結束它就回來 */
+const GUIDE_ACTIVE = 'guide-active';
+
 function buildSteps(): Step[] {
   const controlBody = isTouchDevice
-    ? '用畫面下方的兩根虛擬搖桿：左手控制升降和轉向，右手控制前後左右。接上實體搖桿後會自動切換；也可點上方「連線搖桿」配對 BLE 手把。'
-    : '鍵盤 WASD 控制前後左右，↑/↓ 升降，←/→ 轉向。接上搖桿後請按任意按鍵讓瀏覽器偵測。詳細按鍵看左邊的「操作說明」卡。';
+    ? '左手搖桿控制升降和轉向，右手控制前後左右。推左桿往上就起飛。接上實體搖桿會自動切換。'
+    : '↑ 起飛和升降，W A S D 前後左右，← → 轉機頭。左下的「操作說明」隨時可以看，會飛了它會自己收起來。';
   return [
     {
       target: null,
@@ -27,31 +30,43 @@ function buildSteps(): Step[] {
       body: '你有一台自己的無人機了！花 30 秒認識畫面，馬上起飛。',
     },
     {
-      target: isTouchDevice ? null : 'help-hud',
+      target: 'task-hud',
+      title: '這一關要做什麼',
+      body: '左上角是任務。照著步驟做，做完就過關。',
+    },
+    {
+      target: isTouchDevice ? ['joystick-left', 'help-hud'] : 'help-hud',
       title: '怎麼操控？',
       body: controlBody,
     },
     {
+      target: 'status-hud',
+      title: '飛行儀表',
+      body: '下方顯示高度、速度和機頭方向。點右邊的箭頭，可以看這趟飛了多久、多遠。',
+    },
+    {
       target: 'mode-mp-toggle',
       title: '兩種玩法',
-      body: '「手動」直接開飛；「程式」用積木寫程式命令無人機飛（像遙控機器人）。',
+      body: '「手動」直接開飛；「程式」用積木寫程式命令無人機飛。',
     },
     {
-      target: 'level-selector',
+      target: ['level-selector', 'portrait-menu-btn'],
       title: '選關卡',
-      body: '這裡選關卡：第 1 章新手村、第 2 章畫畫教室、第 3 章立體繪圖。跟著老師的進度玩！',
+      body: '上方中間是目前的關卡，點它就能換關（手機在右上角選單裡）。跟著老師的進度玩！',
     },
     {
-      target: 'pause-btn',
-      title: '需要暫停？',
-      body: '按這裡（鍵盤 P，或搖桿 START）隨時暫停，計時也會停下來。選單裡用方向鍵移動、A 確認、B 返回。',
-    },
-    {
-      target: null,
-      title: '準備好了！',
-      body: '關閉這個引導後，按關卡說明上的「開始」就出發。祝飛行愉快！',
+      target: ['header-more-btn', 'portrait-menu-btn'],
+      title: '設定都在這裡',
+      body: '視角、真實物理、搖桿連線、背景和聲音都收在設定裡。暫停在它左邊（鍵盤 P）。',
     },
   ];
+}
+
+function resolveTarget(target: Step['target']): HTMLElement | null {
+  if (target === null) return null;
+  const ids = Array.isArray(target) ? target : [target];
+  const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+  return els.find((el) => el.offsetParent !== null) ?? els[0] ?? null;
 }
 
 export function initOnboarding(): void {
@@ -85,10 +100,10 @@ export function initOnboarding(): void {
 }
 
 function startTour(): void {
-  const steps = buildSteps().filter(
-    (s) => s.target === null || document.getElementById(s.target),
-  );
+  if (document.getElementById('guide-root')) return;
+  const steps = buildSteps().filter((s) => s.target === null || resolveTarget(s.target));
   if (steps.length === 0) return;
+  document.body.classList.add(GUIDE_ACTIVE);
 
   const root = document.createElement('div');
   root.id = 'guide-root';
@@ -120,9 +135,10 @@ function startTour(): void {
     progressEl.textContent = `${idx + 1} / ${steps.length}`;
     titleEl.textContent = step.title;
     bodyEl.textContent = step.body;
-    nextBtn.textContent = idx === steps.length - 1 ? '完成 🚁' : '下一步';
+    nextBtn.textContent = idx === steps.length - 1 ? '開始飛行' : '下一步';
+    skipBtn.hidden = idx === steps.length - 1;
 
-    const el = step.target ? document.getElementById(step.target) : null;
+    const el = resolveTarget(step.target);
     const visible = !!el && el.offsetParent !== null;
     if (el && visible) {
       const r = el.getBoundingClientRect();
@@ -189,7 +205,12 @@ function startTour(): void {
   };
 
   const finish = (): void => {
-    localStorage.setItem(LS_DONE, '1');
+    try {
+      localStorage.setItem(LS_DONE, '1');
+    } catch {
+      /* 私密視窗：下次還會再看一次 */
+    }
+    document.body.classList.remove(GUIDE_ACTIVE);
     root.remove();
     window.removeEventListener('resize', render);
   };

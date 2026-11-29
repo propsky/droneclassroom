@@ -2,6 +2,7 @@
 // 直式手機交給 PortraitChrome 與 style.css 的直式媒體查詢，這裡不改那組數字。
 import { PortraitChrome } from './portraitChrome';
 import { SoccerFeelLayout } from './soccerFeelLayout';
+import { HudLayout } from './hudLayout';
 
 export interface Box {
   x: number;
@@ -94,6 +95,10 @@ export class TouchJoystickLayout {
     entry: Size | null;
     safe?: Partial<Insets>;
     headerPx?: number;
+    /** 圓盤（含標籤）最高只能長到這裡：左上任務卡的下緣。沒給就只避開頂列。 */
+    stickTopPx?: number;
+    /** 抬起的活動鈕最高只能到這裡：右上足球／大亂鬥計分卡的下緣。沒給就只避開頂列。 */
+    entryTopPx?: number;
   }): JoystickPlan {
     const safeLeft = Math.max(0, args.safe?.left ?? 0);
     const safeRight = Math.max(0, args.safe?.right ?? 0);
@@ -106,8 +111,10 @@ export class TouchJoystickLayout {
     const resting = TouchJoystickLayout.restingEntry(args.entry, args.width, args.height);
     const minTop = header + TouchJoystickLayout.HEADER_GAP_PX + safeTop;
 
+    const stickTop = Math.max(minTop, args.stickTopPx ?? 0);
+    const entryMinTop = Math.max(minTop, args.entryTopPx ?? 0);
     const fitSize = (insetRight: number): number => {
-      const maxH = Math.floor(args.height - minTop - bottom - TouchJoystickLayout.LABEL_PX);
+      const maxH = Math.floor(args.height - stickTop - bottom - TouchJoystickLayout.LABEL_PX);
       const maxW = Math.floor((args.width - left - insetRight - TouchJoystickLayout.CLEAR_PX) / 2);
       return Math.min(TouchJoystickLayout.STICK_PX, Math.max(0, maxH), Math.max(0, maxW));
     };
@@ -124,7 +131,7 @@ export class TouchJoystickLayout {
     if (resting && overlapsResting(size, right)) {
       const lift = bottom + size + TouchJoystickLayout.LABEL_PX + TouchJoystickLayout.CLEAR_PX;
       const entryTop = args.height - lift - resting.h;
-      if (entryTop >= minTop) {
+      if (entryTop >= entryMinTop) {
         entryLift = lift;
       } else {
         right = Math.max(right, Math.ceil(resting.w + TouchJoystickLayout.ENTRY_REST_PX + TouchJoystickLayout.CLEAR_PX));
@@ -135,7 +142,7 @@ export class TouchJoystickLayout {
     if (entryLift != null) {
       entryLift = bottom + size + TouchJoystickLayout.LABEL_PX + TouchJoystickLayout.CLEAR_PX;
       const entryTop = args.height - entryLift - (resting?.h ?? 0);
-      if (entryTop < minTop && resting) {
+      if (entryTop < entryMinTop && resting) {
         entryLift = null;
         right = Math.max(right, Math.ceil(resting.w + TouchJoystickLayout.ENTRY_REST_PX + TouchJoystickLayout.CLEAR_PX));
         size = fitSize(right);
@@ -184,6 +191,35 @@ export class TouchJoystickLayout {
     return insets;
   }
 
+  /** 左上任務卡（看得到的卡片）的下緣 + 間距；場景頂端也算進去（程式分頁時場景在分頁列下方）。 */
+  static taskBottom(doc: Document): number {
+    const scene = doc.getElementById('scene-panel')?.getBoundingClientRect();
+    let bottom = scene ? scene.top + TouchJoystickLayout.HEADER_GAP_PX : 0;
+    const stack = doc.getElementById('task-stack');
+    if (stack) {
+      for (const card of Array.from(stack.children) as HTMLElement[]) {
+        if (card.offsetParent === null) continue;
+        const r = card.getBoundingClientRect();
+        if (r.height > 1) bottom = Math.max(bottom, r.bottom + TouchJoystickLayout.CLEAR_PX);
+      }
+    }
+    return Math.round(bottom);
+  }
+
+  /** 右上足球分數／大亂鬥計分卡（看得到時）的下緣 + 間距；沒有就回 0。 */
+  static scoreboardBottom(doc: Document): number {
+    let bottom = 0;
+    for (const id of ['soccer-hud', 'arena-hud']) {
+      const el = doc.getElementById(id);
+      if (!el) continue;
+      const style = doc.defaultView?.getComputedStyle(el);
+      if (!style || style.display === 'none' || style.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 1) bottom = Math.max(bottom, r.bottom + TouchJoystickLayout.CLEAR_PX);
+    }
+    return Math.round(bottom);
+  }
+
   /** 直式手機沿用原媒體查詢。其餘尺寸把讓位寫進 CSS 變數。 */
   static apply(doc: Document): void {
     const root = doc.documentElement;
@@ -207,6 +243,7 @@ export class TouchJoystickLayout {
       && !doc.body.classList.contains('ble-connected');
     if (PortraitChrome.isPortraitPhone(width, height) || !visible) {
       clear();
+      HudLayout.apply(doc);
       SoccerFeelLayout.apply(doc);
       return;
     }
@@ -222,6 +259,8 @@ export class TouchJoystickLayout {
       entry,
       safe: TouchJoystickLayout.readSafeInsets(doc),
       headerPx,
+      stickTopPx: TouchJoystickLayout.taskBottom(doc),
+      entryTopPx: TouchJoystickLayout.scoreboardBottom(doc),
     });
     root.style.setProperty('--header-h', `${headerPx}px`);
     root.style.setProperty('--joystick-band', `${plan.bandPx}px`);
@@ -233,6 +272,7 @@ export class TouchJoystickLayout {
     else root.style.removeProperty('--joystick-left');
     if (plan.sizePx !== TouchJoystickLayout.STICK_PX) root.style.setProperty('--joystick-size', `${plan.sizePx}px`);
     else root.style.removeProperty('--joystick-size');
+    HudLayout.apply(doc);
     SoccerFeelLayout.apply(doc);
   }
 }

@@ -140,13 +140,13 @@ export function initPadSettings(): void {
 
 function hintMessage(): string {
   if (isTouchDevice && isBleSupported()) {
-    return '接上搖桿後請按任意按鍵讓瀏覽器偵測；或使用上方「連線搖桿」配對 BLE 手把（iPad 請用 Bluefy）。';
+    return '接上搖桿後按任意按鍵，瀏覽器就會偵測到；教室 BLE 手把請按上面的「連線搖桿」（iPad 請用 Bluefy 瀏覽器）。';
   }
   if (isTouchDevice) {
     return '接上搖桿後請按任意按鍵，瀏覽器才會偵測到（iPad Safari 常需此步驟）。';
   }
   if (isBleSupported()) {
-    return '接上 USB / 藍牙搖桿後請按任意按鍵；教室 BLE 手把請點上方「連線搖桿」。';
+    return '接上 USB／藍牙搖桿後按任意按鍵就會偵測到；教室 BLE 手把請按上面的「連線搖桿」。';
   }
   return '接上搖桿後請按任意按鍵讓瀏覽器偵測。';
 }

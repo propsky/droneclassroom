@@ -270,9 +270,10 @@ export function initAudio(): void {
   const syncMuteBtn = (): void => {
     if (!muteBtn) return;
     muteBtn.innerHTML = audioState.muted
-      ? `${iconHtml('volume-x')}<span>靜音中</span>`
-      : `${iconHtml('volume')}<span>音效</span>`;
+      ? `${iconHtml('volume-x')}<span>音效：關</span>`
+      : `${iconHtml('volume')}<span>音效：開</span>`;
     muteBtn.classList.toggle('active', !audioState.muted);
+    muteBtn.setAttribute('aria-pressed', String(!audioState.muted));
   };
   syncMuteBtn();
   muteBtn?.addEventListener('click', () => {
@@ -289,6 +290,7 @@ export function initAudio(): void {
     if (!musicBtn) return;
     musicBtn.innerHTML = `${iconHtml('music')}<span>音樂：${audioState.bgmPlaying ? '開' : '關'}</span>`;
     musicBtn.classList.toggle('active', audioState.bgmPlaying);
+    musicBtn.setAttribute('aria-pressed', String(audioState.bgmPlaying));
   };
   const startBGM = (): void => {
     if (!bgm) return;

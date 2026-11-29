@@ -160,7 +160,8 @@ function resolveScene(): Scene {
       hint: 'A 開始',
     };
   }
-  if ($('pad-hint')?.classList.contains('show')) {
+  // 提示現在是設定面板裡的說明，只有「知道了」看得到時才當成要回應的對話框
+  if ($('pad-hint')?.classList.contains('show') && qAll('#pad-hint-dismiss').length > 0) {
     return {
       id: 'hint',
       capture: true,

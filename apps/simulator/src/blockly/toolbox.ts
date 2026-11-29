@@ -1,8 +1,8 @@
 // Toolbox 定義 — 分類結構與顏色照 legacy injectBlockly() 的 XML。
-// 「🖊️ 畫筆」分類與 legacy 相同為恆顯示（legacy toolbox 是靜態 XML、不依關卡切換）。
+// 「畫筆」分類與 legacy 相同為恆顯示（分類名不放 emoji，靠左側色條分辨；設計系統 §6）（legacy toolbox 是靜態 XML、不依關卡切換）。
 export const TOOLBOX_XML = `
 <xml id="toolbox" style="display:none">
-  <category name="🛫 動作" colour="160">
+  <category name="動作" colour="160">
     <block type="cf_takeoff">
       <value name="HEIGHT">
         <block type="math_number"><field name="NUM">8</field></block>
@@ -15,7 +15,7 @@ export const TOOLBOX_XML = `
       </value>
     </block>
   </category>
-  <category name="🧭 移動" colour="210">
+  <category name="移動" colour="210">
     <block type="cf_forward">
       <value name="DIST">
         <block type="math_number"><field name="NUM">2</field></block>
@@ -47,7 +47,7 @@ export const TOOLBOX_XML = `
       </value>
     </block>
   </category>
-  <category name="🔄 旋轉" colour="20">
+  <category name="旋轉" colour="20">
     <block type="cf_rotate_cw">
       <value name="ANGLE">
         <block type="math_number"><field name="NUM">90</field></block>
@@ -59,20 +59,20 @@ export const TOOLBOX_XML = `
       </value>
     </block>
   </category>
-  <category name="🖊️ 畫筆" colour="285">
+  <category name="畫筆" colour="285">
     <block type="cf_pen_down"></block>
     <block type="cf_pen_up"></block>
     <block type="cf_pen_color"></block>
     <block type="cf_pen_random"></block>
   </category>
-  <category name="📝 邏輯" colour="200">
+  <category name="邏輯" colour="200">
     <block type="controls_if"></block>
     <block type="logic_compare"></block>
     <block type="logic_operation"></block>
     <block type="logic_negate"></block>
     <block type="logic_boolean"></block>
   </category>
-  <category name="🔁 迴圈" colour="120">
+  <category name="迴圈" colour="120">
     <block type="controls_repeat_ext">
       <value name="TIMES">
         <block type="math_number"><field name="NUM">3</field></block>
@@ -81,7 +81,7 @@ export const TOOLBOX_XML = `
     <block type="controls_whileUntil"></block>
     <block type="cf_forever"></block>
   </category>
-  <category name="📦 變數" custom="VARIABLE" colour="330">
+  <category name="變數" custom="VARIABLE" colour="330">
     <block type="variables_set"></block>
     <block type="math_change">
       <value name="DELTA">
@@ -89,7 +89,7 @@ export const TOOLBOX_XML = `
       </value>
     </block>
   </category>
-  <category name="⏱ 時間" colour="290">
+  <category name="時間" colour="290">
     <block type="cf_elapsed"></block>
     <block type="cf_wait">
       <value name="SEC">
@@ -103,7 +103,7 @@ export const TOOLBOX_XML = `
     </block>
     <block type="cf_timer_reset"></block>
   </category>
-  <category name="🔢 數字" colour="230">
+  <category name="數字" colour="230">
     <block type="math_number"><field name="NUM">0</field></block>
     <block type="math_arithmetic"></block>
     <block type="cf_random">

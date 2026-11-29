@@ -1,6 +1,6 @@
-// 直式手機的選單抽屜與活動關卡抽屜。
+// 直式手機的選單抽屜。
 // 版面數字要與 style.css 直式媒體查詢一致（斷點、搖桿直徑、操控帶）。
-// 橫式與桌機不進這個斷點，header／活動入口維持原樣。
+// 橫式與桌機不進這個斷點。右下活動選單各尺寸共用，見 ui/hudLayout.ts。
 import { SoccerFeelLayout } from './soccerFeelLayout';
 
 export interface Box {
@@ -16,12 +16,7 @@ export interface SafeInsets {
   bottom: number;
 }
 
-interface MemoryStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
-/** 直式手機：漢堡選單 + 活動關卡抽屜（預設收合、記住開合）。 */
+/** 直式手機：漢堡選單（關卡、動作、設定、帳號收在同一個抽屜）。 */
 export class PortraitChrome {
   /** 與 style.css `@media` 同一條查詢。 */
   static readonly QUERY = '(orientation: portrait) and (max-width: 520px)';
@@ -41,40 +36,13 @@ export class PortraitChrome {
 
   static readonly PHONE_CLASS = 'portrait-phone';
   static readonly MENU_CLASS = 'portrait-menu-open';
-  static readonly ENTRY_CLASS = 'entry-open';
-  static readonly STORAGE_KEY = 'creafly_portrait_entry_open';
+
+  /** 從外面收起抽屜（例：點了右下活動鈕）。init 之前呼叫什麼都不做。 */
+  static closeMenu: () => void = () => undefined;
 
   /** 直向且寬度落在手機範圍（390 / 360）。橫式、桌機、平板直式都不算。 */
   static isPortraitPhone(width: number, height: number): boolean {
     return width > 0 && height >= width && width <= PortraitChrome.MAX_WIDTH_PX;
-  }
-
-  /** 活動關卡預設收合；只有明確存過「開」才展開。 */
-  /** 封鎖網站資料時，光是讀 window.localStorage 就會丟 SecurityError */
-  static storageOf(view: { localStorage: MemoryStorage }): MemoryStorage | null {
-    try {
-      return view.localStorage;
-    } catch {
-      return null;
-    }
-  }
-
-  static readEntryOpen(storage: MemoryStorage | null): boolean {
-    if (!storage) return false;
-    try {
-      return storage.getItem(PortraitChrome.STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  }
-
-  static writeEntryOpen(storage: MemoryStorage | null, open: boolean): void {
-    if (!storage) return;
-    try {
-      storage.setItem(PortraitChrome.STORAGE_KEY, open ? '1' : '0');
-    } catch {
-      /* 隱私模式：這一場記不住，下次仍預設收合 */
-    }
   }
 
   static stickSizePx(width: number, safeLeft = 0, safeRight = 0): number {
@@ -133,38 +101,26 @@ export class PortraitChrome {
 
   static init(doc: Document = document): void {
     const menuBtn = doc.getElementById('portrait-menu-btn');
-    const entryBtn = doc.getElementById('entry-drawer-toggle');
     const tools = doc.getElementById('header-tools');
     const view = doc.defaultView;
-    if (!menuBtn || !entryBtn || !tools || !view?.matchMedia) return;
+    if (!menuBtn || !tools || !view?.matchMedia) return;
 
     const mq = view.matchMedia(PortraitChrome.QUERY);
     let menuOpen = false;
-    const storage = PortraitChrome.storageOf(view);
-    let entryOpen = PortraitChrome.readEntryOpen(storage);
 
     const render = (): void => {
       const portrait = mq.matches;
       if (!portrait) menuOpen = false;
       doc.body.classList.toggle(PortraitChrome.PHONE_CLASS, portrait);
       doc.body.classList.toggle(PortraitChrome.MENU_CLASS, portrait && menuOpen);
-      doc.body.classList.toggle(PortraitChrome.ENTRY_CLASS, portrait && entryOpen);
       menuBtn.setAttribute('aria-expanded', String(portrait && menuOpen));
-      entryBtn.setAttribute('aria-expanded', String(portrait && entryOpen));
       menuBtn.title = menuOpen ? '關閉選單' : '選單';
-      entryBtn.title = entryOpen ? '收合活動關卡' : '活動關卡';
       SoccerFeelLayout.apply(doc);
     };
 
     menuBtn.addEventListener('click', (event) => {
       event.stopPropagation();
       menuOpen = !menuOpen;
-      render();
-    });
-    entryBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      entryOpen = !entryOpen;
-      PortraitChrome.writeEntryOpen(storage, entryOpen);
       render();
     });
     doc.addEventListener('click', (event) => {
@@ -175,6 +131,16 @@ export class PortraitChrome {
       menuOpen = false;
       render();
     });
+    doc.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !menuOpen) return;
+      menuOpen = false;
+      render();
+    });
+    PortraitChrome.closeMenu = (): void => {
+      if (!menuOpen) return;
+      menuOpen = false;
+      render();
+    };
     mq.addEventListener('change', render);
     render();
   }
