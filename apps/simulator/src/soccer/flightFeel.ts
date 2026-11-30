@@ -2,7 +2,8 @@
 // 搖桿命令傾角，鬆桿依該檔自動回正；滿舵的水平極速、升降速度用 m/s 定義，對齊場地大小
 // （F9A-B 場只有 6 m 長、3 m 高，沿用關卡那套約 9 m/s 會一秒衝過全場）。
 // 新手／模擬／專業有定高。無定高（Angle）傾角沿用模擬的 30°，鬆開上升會下降。
-// 開了真實物理：改走 core/realFlight（油門＋重力＋慣性），傾角、反應、極速仍照這一檔。
+// 開了真實物理：改走 core/realFlight（剛體四軸、Angle 自穩），傾角、反應、極速仍照這一檔；
+// 有定高的檔（新手／模擬／專業）由飛控定高：油門桿 = 爬升速度，放開守住高度。無定高 = 自己控油門。
 import type { ControlFrame } from '../core/physics';
 import { droneState, DRAG, MANUAL_LIFT, THRUST, TICK_HZ } from '../core/droneState';
 import { RealFlight, type RealFlightTuning } from '../core/realFlight';
@@ -147,6 +148,7 @@ export function soccerRealTuning(id: SoccerFeelId = feel, scale: number = soccer
     levelGain: p.autoLevel,
     dragLinear: (0.5 * a) / v,
     dragQuad: (0.5 * a) / (v * v),
+    ...(p.altitudeHold ? { climb: p.climb * scale } : {}),
   };
 }
 

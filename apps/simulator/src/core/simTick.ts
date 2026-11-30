@@ -11,18 +11,19 @@ import {
   floorProtect,
   resolveObstacleCollisions,
   tickAutopilot,
+  tickAutopilotReal,
   type ControlFrame,
 } from './physics';
 import { tickLevel } from './level';
 import { tickPen } from './pen';
 import { RealFlight, type RealFlightTuning } from './realFlight';
-import { programState, tickProgram } from './program';
+import { programPose, programState, syncProgramPose, tickProgram } from './program';
 import { beginRecordedTick, endRecordedTick } from './recordingSession';
 
 /**
  * 飛行物理（程式 motion plan / 自動駕駛 / 手動推力 + 積分）+ 靜態障礙碰撞 — 所有模式共用。
- * realTune：這個模式允許真實物理時給參數（一般關卡 RealFlight.LEVEL、足球依手感檔）；
- * 開了真實物理才走重力＋油門。null = 固定簡易物理（大亂鬥）。
+ * realTune：開了真實物理時用的參數（一般關卡 RealFlight.LEVEL、足球依手感檔、大亂鬥依角色）。
+ * null = 這個呼叫端固定簡易物理。
  */
 export function tickFlightPhysics(
   controlFrame: ControlFrame,
@@ -36,15 +37,26 @@ export function tickFlightPhysics(
     droneState.velocity.z = 0;
     return;
   }
-  if (programState.running) {
+  const real = !!realTune && realPhysicsOn();
+  if (real && (programState.running || flags.mode === 'program') && !droneState.returning) {
+    // 程式模式＋真實物理：motion plan 推的是參考軌跡，飛控追著飛（會落後、會晃一下才停）。
+    // 沒在跑程式時守住最後的位置（停在空中就懸停，不會慢慢掉）。
+    if (!programState.running && droneState.isGrounded) syncProgramPose();
+    tickProgram(TICK_MS);
+    RealFlight.track(programPose, realTune);
+    integrateReal(realTune);
+  } else if (programState.running) {
     // 程式模式：位置由 motion plan 推進，只做地板保護
     tickProgram(TICK_MS);
     floorProtect();
   } else {
     if (droneState.returning) {
-      tickAutopilot(TICK_MS);
-      integrate();
-    } else if (realTune && realPhysicsOn()) {
+      if (real) tickAutopilotReal(TICK_MS, realTune);
+      else {
+        tickAutopilot(TICK_MS);
+        integrate();
+      }
+    } else if (real) {
       applyRealControls(isManualLocked() ? null : controlFrame, realTune);
       integrateReal(realTune);
     } else {

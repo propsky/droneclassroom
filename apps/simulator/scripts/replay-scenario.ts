@@ -6,7 +6,8 @@
 //   3. 關卡判定（圈圈距離 detHypot、ring 浮動 detSin、faceYaw）
 //   4. 程式模式（motion plan、async 指令鏈、cf_random 可播種 PRNG、
 //      cf_elapsed 模擬時間條件、畫筆隨機色）
-//   5. 真實物理（油門、傾角 detSin/detCos、sqrt 阻力、落地）
+//   5. 真實物理：剛體四軸（馬達延遲、姿態迴路、地面效應、槳流雜湊噪聲、落地）
+//   6. 真實物理的程式模式與一鍵回家（飛控追參考軌跡）
 // 逐 tick 對無人機狀態 hash（FNV-1a 64，吃 Float64 位元），輸出最終 hash。
 import type { LevelDef } from '@creafly/shared';
 import {
@@ -29,7 +30,10 @@ import {
 } from '../src/core/physics';
 import { levelState, bootstrapLevelForReplay, tickLevel } from '../src/core/level';
 import { tickPen } from '../src/core/pen';
-import { runProgram, tickProgram } from '../src/core/program';
+import { programState, runProgram, setMode, tickProgram } from '../src/core/program';
+import { goHome, setFlightPhysics } from '../src/core/physics';
+import { tickFlightPhysics } from '../src/core/simTick';
+import { RealFlight } from '../src/core/realFlight';
 import { seedRng } from '../src/core/rng';
 import { bus } from '../src/core/events';
 
@@ -86,7 +90,12 @@ function realFrame(t: number): ControlFrame {
   const f = scriptedFrame(t);
   // 起飛後照高度加減油門（輸入只由 tick 與狀態決定，仍是確定性的），在 6 m 上下飛
   if (t < 120) f.lift = t < 70 ? 1 : 0;
-  else f.lift = droneState.position.y < 6 ? 0.25 : -0.25;
+  else if (t >= 560 && t < 590) f.lift = -1; // 收油門往下掉
+  else if (t >= 590 && t < 700) {
+    f.lift = 1; // 再補油門：掉進自己的下洗氣流（槳流）
+    f.forward = 0;
+    f.right = 0;
+  } else f.lift = droneState.position.y < 6 ? 0.25 : -0.25;
   if (t >= 900) {
     f.lift = -1;
     f.forward = 0;
@@ -101,6 +110,11 @@ export interface ScenarioResult {
   /** 真實物理段的最高高度與是否摔回地面（確認這段真的飛過、落過地） */
   realMaxY: number;
   realLanded: boolean;
+  /** 真實物理段最嚴重的槳流（確認噪聲路徑真的跑過） */
+  realWashMax: number;
+  /** 真實物理的程式＋回家段 */
+  realProgramHash: string;
+  realProgramFinished: boolean;
   ticks: number;
   ringsCollected: number;
   programFinished: boolean;
@@ -178,24 +192,62 @@ export async function runScenario(): Promise<ScenarioResult> {
   flags.physics = 'real';
   h = FNV_OFFSET;
   let realMaxY = 0;
+  let realWashMax = 0;
   for (let t = 0; t < MANUAL_TICKS; t++) {
     advanceSimTick();
     // 900–960：手動被鎖（倒數等）的路徑
     applyRealControls(t >= 900 && t < 960 ? null : realFrame(t));
     integrateReal();
     realMaxY = Math.max(realMaxY, droneState.position.y);
+    realWashMax = Math.max(realWashMax, RealFlight.lastWash);
     resolveObstacleCollisions();
     tickLevel(simNowMs());
     h = hashDroneTick(h);
   }
+  const realHash = hashToHex(h);
+
+  // ---- 真實物理的程式模式 → 一鍵回家（飛控追參考軌跡）----
+  resetDroneState();
+  setMode('program');
+  let realFinished = false;
+  const off2 = bus.on('program-running', ({ running }) => {
+    if (!running) realFinished = true;
+  });
+  runProgram(
+    'await CREAFLY.takeoff(4);\nawait CREAFLY.forward(3);\nawait CREAFLY.rotateClockwise(90);\nawait CREAFLY.forward(2);\nawait CREAFLY.hover(0.5);',
+  );
+  h = FNV_OFFSET;
+  const idle: ControlFrame = { lift: 0, forward: 0, right: 0, yawDelta: 0, wantsTakeoff: false, anyInput: false };
+  let rt = 0;
+  while (!realFinished && rt < PROGRAM_MAX_TICKS) {
+    advanceSimTick();
+    tickFlightPhysics(idle, 1, RealFlight.LEVEL);
+    h = hashDroneTick(h);
+    rt++;
+    for (let y = 0; y < YIELDS_PER_TICK; y++) await Promise.resolve();
+  }
+  off2();
+  const realProgramFinished = realFinished && !programState.running;
+  setMode('manual');
+  goHome();
+  for (let t = 0; t < 600 && droneState.returning; t++) {
+    advanceSimTick();
+    tickFlightPhysics(idle, 1, RealFlight.LEVEL);
+    h = hashDroneTick(h);
+  }
+  const realProgramHash = hashToHex(h);
+  setFlightPhysics('arcade');
   flags.physics = 'arcade';
 
   return {
     manualHash,
     programHash,
-    realHash: hashToHex(h),
+    realHash,
     realMaxY,
     realLanded: droneState.isGrounded,
+    realWashMax,
+    realProgramHash,
+    realProgramFinished,
     ticks: MANUAL_TICKS * 2 + pt,
     ringsCollected,
     programFinished: finished,

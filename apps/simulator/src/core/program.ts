@@ -1,6 +1,8 @@
 // 程式模式：cf_* Action API + 程式執行器。
 // 指令產生 motion plan（起點/終點/時長/easing），由 60Hz 物理 tick 推進（tickProgram），
 // 完成才 resolve Promise —— 與 legacy 的 rAF tween 對外行為等價，但狀態流單一。
+// 真實物理：motion plan 推的是參考姿態 programPose，飛控（realFlight.track）追著飛；
+// 指令要等飛機真的到位、停穩（或多等 4 秒）才算完成，像真機執行航點。
 import { DEG2RAD, randomInt } from '@creafly/shared';
 import {
   droneState,
@@ -13,6 +15,7 @@ import {
   CEILING_Y,
 } from './droneState';
 import { rng } from './rng';
+import { RealFlight, type TrackRef } from './realFlight';
 import { easeInOut } from './physics';
 import { resetMission, checkProgramCompletion, levelState } from './level';
 import { inkPenDown, inkPenUp, inkSetColor, inkRandomColor } from './pen';
@@ -45,8 +48,33 @@ interface MotionPlan {
   /** e = eased 進度 0→1 */
   apply: (e: number) => void;
   eased: boolean;
+  /** 真實物理：參考軌跡跑完後還要等什麼。pose = 停在參考點；ground = 碰到地；none = 不等 */
+  settle: 'pose' | 'ground' | 'none';
   resolve: () => void;
   reject: (e: Error) => void;
+}
+
+/** 真實物理時指令推的參考姿態（飛控追它）。簡易物理不用，直接動 droneState。 */
+export const programPose: TrackRef = { position: { x: 0, y: 0, z: 0 }, yaw: 0 };
+/** 參考軌跡跑完後，最多再等飛機這麼久（被障礙擋住也不會卡死） */
+const SETTLE_TIMEOUT_MS = 4000;
+
+function realMode(): boolean {
+  return flags.physics === 'real';
+}
+
+/** 參考姿態對齊飛機目前的位置（程式開始、在地上待命、切進程式模式） */
+export function syncProgramPose(): void {
+  programPose.position.x = droneState.position.x;
+  programPose.position.y = droneState.position.y;
+  programPose.position.z = droneState.position.z;
+  programPose.yaw = droneState.yaw;
+  RealFlight.resetTrack();
+}
+
+/** 指令要改的姿態：簡易物理 = 飛機本身；真實物理 = 參考姿態 */
+function commanded(): { position: Vec3; yaw: number } {
+  return realMode() ? programPose : droneState;
 }
 
 let activePlan: MotionPlan | null = null;
@@ -57,15 +85,24 @@ function startPlan(
   duration: number,
   apply: (e: number) => void,
   eased = true,
+  settle: MotionPlan['settle'] = 'pose',
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    activePlan = { elapsed: 0, duration, apply, eased, resolve, reject };
+    activePlan = { elapsed: 0, duration, apply, eased, settle, resolve, reject };
   });
 }
 
 /** 可中斷 sleep（同樣由 tick 推進） */
 function sleep(ms: number): Promise<void> {
-  return startPlan(ms, () => undefined, false);
+  return startPlan(ms, () => undefined, false, 'none');
+}
+
+/** 真實物理：這個計畫的飛機到位了沒 */
+function planSettled(plan: MotionPlan): boolean {
+  if (!realMode() || plan.settle === 'none') return true;
+  if (plan.elapsed - plan.duration > SETTLE_TIMEOUT_MS) return true;
+  if (plan.settle === 'ground') return droneState.isGrounded;
+  return RealFlight.settled(programPose);
 }
 
 /** 每個物理 tick 呼叫：推進當前 motion plan */
@@ -80,7 +117,7 @@ export function tickProgram(dtMs: number): void {
   activePlan.elapsed += dtMs;
   const t = Math.min(activePlan.elapsed / activePlan.duration, 1);
   activePlan.apply(activePlan.eased ? easeInOut(t) : t);
-  if (t >= 1) {
+  if (t >= 1 && planSettled(activePlan)) {
     const plan = activePlan;
     activePlan = null;
     plan.resolve();
@@ -104,13 +141,17 @@ const lerpVec = (out: Vec3, a: Vec3, b: Vec3, t: number): void => {
 // =============================================================================
 export async function cf_takeoff(height = 8): Promise<void> {
   ensureRunning();
-  const from = droneState.position.y;
+  const pose = commanded();
+  const from = pose.position.y;
   // 目標高度夾在 [1.5, CEILING_Y]（物理層另有天花板保護，這裡先夾讓 motion plan 不會空等）
   const to = Math.min(Math.max(height, 1.5), CEILING_Y);
-  droneState.isGrounded = false;
-  droneState.isFlying = true;
+  // 真實物理：推力上來才離地（飛控處理），不直接改狀態
+  if (!realMode()) {
+    droneState.isGrounded = false;
+    droneState.isFlying = true;
+  }
   stateHud('起飛中...');
-  await startPlan(1500, (e) => (droneState.position.y = from + (to - from) * e));
+  await startPlan(1500, (e) => (pose.position.y = from + (to - from) * e));
   // 繪圖關卡：起飛即自動下筆（學生不放 🖊️下筆 也能畫；抬筆/下筆積木仍可調整）
   if (levelState.current?.draw) inkPenDown();
   stateHud('飛行中');
@@ -119,19 +160,27 @@ export async function cf_takeoff(height = 8): Promise<void> {
 export async function cf_land(): Promise<void> {
   ensureRunning();
   stateHud('降落中...');
-  const from = droneState.position.y;
-  const to = HOME_POSITION.y;
-  await startPlan(1500, (e) => (droneState.position.y = from + (to - from) * e));
+  const pose = commanded();
+  const from = pose.position.y;
+  // 真實物理：參考點放到地板下一點，飛機才會真的碰到地；碰到才算降落完成
+  const to = realMode() ? HOME_POSITION.y - 0.3 : HOME_POSITION.y;
+  await startPlan(1500, (e) => (pose.position.y = from + (to - from) * e), true, 'ground');
   droneState.velocity.x = droneState.velocity.y = droneState.velocity.z = 0;
   droneState.isFlying = false;
   droneState.isGrounded = true;
+  if (realMode()) {
+    droneState.position.y = HOME_POSITION.y;
+    RealFlight.cut();
+    syncProgramPose();
+  }
   stateHud('已降落');
 }
 
 /** 機頭方向水平位移（distance 可為負 = 後退） */
 async function moveHorizontal(dir: Vec3, distance: number, label: string): Promise<void> {
   ensureRunning();
-  const start: Vec3 = { ...droneState.position };
+  const pose = commanded();
+  const start: Vec3 = { ...pose.position };
   const target: Vec3 = {
     x: start.x + dir.x * distance,
     y: start.y + dir.y * distance,
@@ -139,37 +188,43 @@ async function moveHorizontal(dir: Vec3, distance: number, label: string): Promi
   };
   stateHud(label);
   const duration = Math.max(300, Math.abs(distance) * 500);
-  await startPlan(duration, (e) => lerpVec(droneState.position, start, target, e));
+  await startPlan(duration, (e) => lerpVec(pose.position, start, target, e));
   stateHud('飛行中');
 }
 
+// 方向照「指令的機頭」：真實物理時是參考姿態的機頭（飛機本身可能還在轉、差一兩度）
 export async function cf_forward(distance = 2): Promise<void> {
-  return moveHorizontal(forwardVec(droneState.yaw), distance, `前進 ${distance}m`);
+  return moveHorizontal(forwardVec(commanded().yaw), distance, `前進 ${distance}m`);
 }
 
 export async function cf_backward(distance = 2): Promise<void> {
-  return moveHorizontal(forwardVec(droneState.yaw), -Math.abs(distance), `後退 ${distance}m`);
+  return moveHorizontal(forwardVec(commanded().yaw), -Math.abs(distance), `後退 ${distance}m`);
 }
 
 export async function cf_left(distance = 2): Promise<void> {
-  return moveHorizontal(rightVec(droneState.yaw), -Math.abs(distance), `左飛 ${distance}m`);
+  return moveHorizontal(rightVec(commanded().yaw), -Math.abs(distance), `左飛 ${distance}m`);
 }
 
 export async function cf_right(distance = 2): Promise<void> {
-  return moveHorizontal(rightVec(droneState.yaw), Math.abs(distance), `右飛 ${distance}m`);
+  return moveHorizontal(rightVec(commanded().yaw), Math.abs(distance), `右飛 ${distance}m`);
 }
 
 export async function cf_up(distance = 1): Promise<void> {
   ensureRunning();
-  const start: Vec3 = { ...droneState.position };
+  const pose = commanded();
+  const start: Vec3 = { ...pose.position };
   // 目標夾在 [地面, 天花板]（迴圈積木連續上升也不會飛到雲上）
   const targetY = Math.min(Math.max(start.y + distance, HOME_POSITION.y), CEILING_Y);
   const target: Vec3 = { x: start.x, y: targetY, z: start.z };
-  droneState.isGrounded = false;
-  droneState.isFlying = true;
+  if (!realMode()) {
+    droneState.isGrounded = false;
+    droneState.isFlying = true;
+  }
   stateHud(distance >= 0 ? `上升 ${distance}m` : `下降 ${-distance}m`);
   const duration = Math.max(250, Math.abs(distance) * 600);
-  await startPlan(duration, (e) => lerpVec(droneState.position, start, target, e));
+  // 真實物理降到地面高度：碰到地就算完成（不會為了「停在 0.4 m」一直等）
+  const settle = realMode() && targetY <= HOME_POSITION.y + 0.05 ? 'ground' : 'pose';
+  await startPlan(duration, (e) => lerpVec(pose.position, start, target, e), true, settle);
   stateHud('飛行中');
 }
 
@@ -190,19 +245,21 @@ export async function cf_wait(seconds = 1): Promise<void> {
 
 export async function cf_rotateClockwise(angle = 90): Promise<void> {
   ensureRunning();
-  const from = droneState.yaw;
+  const pose = commanded();
+  const from = pose.yaw;
   const to = from - angle * DEG2RAD; // 順時針 = yaw 負方向（從上方看）
   stateHud(`順時針 ${angle}°`);
-  await startPlan(800, (e) => (droneState.yaw = from + (to - from) * e));
+  await startPlan(800, (e) => (pose.yaw = from + (to - from) * e));
   stateHud('飛行中');
 }
 
 export async function cf_rotateCounterClockwise(angle = 90): Promise<void> {
   ensureRunning();
-  const from = droneState.yaw;
+  const pose = commanded();
+  const from = pose.yaw;
   const to = from + angle * DEG2RAD;
   stateHud(`逆時針 ${angle}°`);
-  await startPlan(800, (e) => (droneState.yaw = from + (to - from) * e));
+  await startPlan(800, (e) => (pose.yaw = from + (to - from) * e));
   stateHud('飛行中');
 }
 
@@ -288,6 +345,7 @@ export function runProgram(code: string): void {
   const gen = ++programGen;
 
   resetMission();
+  syncProgramPose();
   // 程式模式可能沒按過關卡的「開始」（intro 直接切程式模式）→ 補上關卡計時基準，
   // 否則 checkProgramCompletion 用 levelElapsedMs() 會回 0 秒成績；armed 一併補
   // （tickLevel 的圈圈判定在未 armed 時不跑）。同時發 level-timing-started：
@@ -400,6 +458,8 @@ export function setMode(mode: 'manual' | 'program'): void {
     return;
   }
   flags.mode = mode;
+  // 真實物理切進程式模式：從目前位置守住（停在空中就懸停）
+  if (mode === 'program') syncProgramPose();
   bus.emit('mode-changed', { mode });
 }
 

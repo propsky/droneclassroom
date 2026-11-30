@@ -89,15 +89,40 @@ export interface DroneState {
  * 真實物理（core/realFlight.ts）的內部狀態。簡易物理不讀不寫。
  * 不進 hash，但會影響之後的位置：錄製起點要帶（InputRecordingV2.initial.real）。
  */
-export const realFlight: RecordedRealFlight = { throttle: 0, thrust: 0, pitch: 0, roll: 0, detent: 0 };
+export type RealFlightState = Required<RecordedRealFlight>;
 
-/** 油門歸零、傾角回正（在地上、重置、自動降落結束） */
+export const realFlight: RealFlightState = {
+  throttle: 0,
+  thrust: 0,
+  pitch: 0,
+  roll: 0,
+  detent: 0,
+  pitchRate: 0,
+  rollRate: 0,
+  yawRate: 0,
+  m0: 0,
+  m1: 0,
+  m2: 0,
+  m3: 0,
+  iPitch: 0,
+  iRoll: 0,
+  iVz: 0,
+  holdOn: 0,
+  holdY: 0,
+};
+
+/** 油門與馬達歸零、傾角回正、角速度歸零（在地上、重置、自動降落結束） */
 export function resetRealFlight(): void {
-  realFlight.throttle = 0;
-  realFlight.thrust = 0;
-  realFlight.pitch = 0;
-  realFlight.roll = 0;
-  realFlight.detent = 0;
+  for (const key of Object.keys(realFlight) as (keyof RealFlightState)[]) realFlight[key] = 0;
+}
+
+/** 錄製起點帶的真實物理狀態補成完整一份（舊錄製沒有的欄位 = 0） */
+export function loadRealFlight(src: RecordedRealFlight): void {
+  resetRealFlight();
+  for (const key of Object.keys(realFlight) as (keyof RealFlightState)[]) {
+    const n = src[key];
+    if (typeof n === 'number') realFlight[key] = n;
+  }
 }
 
 export const droneState: DroneState = {

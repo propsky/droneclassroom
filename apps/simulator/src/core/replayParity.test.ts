@@ -257,6 +257,24 @@ describe('錄製 ↔ 重播一致', () => {
     expect((await replayRecording(asArcade)).replayHash).not.toBe(rec!.replayHash);
   });
 
+  it('真實物理：一鍵回家、搖桿降落（飛控追軌跡）也一致', async () => {
+    setFlightPhysics('real');
+    load('1-2');
+    startTiming();
+    await renderFrame([idle], () => padTakeoff());
+    await fly(idle, 90);
+    await fly(fwd, 60, 2);
+    goHome();
+    await fly(idle, 480, 3);
+    await renderFrame([idle], () => padTakeoff());
+    await fly(idle, 90);
+    await renderFrame([idle], () => autoLand());
+    await fly(idle, 300, 2);
+    const rec = finalizeRecording();
+    expect(rec?.physics).toBe('real');
+    await expectReplayMatches(rec);
+  });
+
   it('計時中切換物理（地上切真實、空中切回簡易再切真實）', async () => {
     load('1-2');
     startTiming();

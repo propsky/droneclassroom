@@ -53,7 +53,28 @@ export interface RecordedRealFlight {
   pitch: number;
   roll: number;
   detent: number;
+  // 剛體模型（2026-11 起）的其餘狀態。舊錄製沒有這些欄 = 0。
+  pitchRate?: number;
+  rollRate?: number;
+  yawRate?: number;
+  /** 四顆馬達的輸出 0～1（左前、右前、左後、右後） */
+  m0?: number;
+  m1?: number;
+  m2?: number;
+  m3?: number;
+  /** 角速度迴路積分、定高垂直速度積分 */
+  iPitch?: number;
+  iRoll?: number;
+  iVz?: number;
+  /** 定高：1 = 守住 holdY */
+  holdOn?: number;
+  holdY?: number;
 }
+
+/** RecordedRealFlight 的選配欄位（驗證、補 0 用） */
+export const REAL_FLIGHT_EXTRA_KEYS = [
+  'pitchRate', 'rollRate', 'yawRate', 'm0', 'm1', 'm2', 'm3', 'iPitch', 'iRoll', 'iVz', 'holdOn', 'holdY',
+] as const;
 
 export interface RecordedDroneState {
   position: { x: number; y: number; z: number };
@@ -148,6 +169,10 @@ export function validateRecording(rec: InputRecordingV2): string | null {
   if (real !== undefined) {
     const nums = [real?.throttle, real?.thrust, real?.pitch, real?.roll, real?.detent];
     if (!nums.every((n) => typeof n === 'number' && Number.isFinite(n))) return 'initial.real 格式錯誤';
+    for (const key of REAL_FLIGHT_EXTRA_KEYS) {
+      const n = (real as unknown as Record<string, unknown>)[key];
+      if (n !== undefined && !(typeof n === 'number' && Number.isFinite(n))) return `initial.real.${key} 格式錯誤`;
+    }
   }
   for (const seg of rec.multiTickFrames) {
     const [start, n] = seg;

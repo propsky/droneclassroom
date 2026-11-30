@@ -51,6 +51,7 @@
 | 掉幀降解析度（DisplayPeriod、FrameGovernor） | `apps/simulator/src/render/frameGovernor.ts` | Andrii Shramko | **MIT** | [ShramkoGSFPV](https://github.com/AndriiShramko/ShramkoGSFPV) `packages/render-pc/src/governor.ts` |
 | 觸控搖桿相對拖曳（PadGrab） | `apps/simulator/src/input/padGrab.ts` | Andrii Shramko | **MIT** | ShramkoGSFPV `apps/fly/src/play/touch-map.ts` |
 | 馬達聲音色與音效圖（諧波振盪器 + 帶通噪音） | `apps/simulator/src/ui/motorMix.ts`、`apps/simulator/src/ui/motorSound.ts` | Andrii Shramko | **MIT** | ShramkoGSFPV `apps/fly/src/audio/motor-sound.ts` |
+| 真實物理的分層（外迴圈／內迴圈、馬達一階延遲、槳流的渦環區間與文獻、整數雜湊噪聲） | `apps/simulator/src/core/realFlight.ts` | Andrii Shramko | **MIT**（參考設計，程式另寫） | ShramkoGSFPV `packages/sim-core/src/sim.ts`、`wake.ts` |
 
 - 變更說明：
   - 畫質調整只保留渲染比例分級；潑濺預算、延遲守衛、串流例外沒有搬。

@@ -166,8 +166,8 @@ export function soccerFeelNote(id: SoccerFeelId, physics: FlightPhysics, scale: 
   const p = SOCCER_FEELS[id];
   const top = `最快 ${mps(p.topSpeed * scale)}`;
   if (physics === 'real') {
-    const same = p.altitudeHold ? '' : '（真實物理本來就不定高，同模擬）';
-    return `真實物理：油門＋重力，放開會滑行・${top}${same}`;
+    if (p.altitudeHold) return `真實物理：飛控定高、放開會滑行・${top}・升降 ${mps(p.climb * scale)}`;
+    return `真實物理：自己控油門＋重力，放開會滑行・${top}`;
   }
   if (!p.altitudeHold) return `${top}・不定高，鬆開上升會往下掉`;
   return `${top}・升降 ${mps(p.climb * scale)}・放開就停`;

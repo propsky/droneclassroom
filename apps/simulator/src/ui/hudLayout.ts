@@ -204,6 +204,25 @@ export class HudLayout {
 
   /** 觸控搖桿出現時把儀表放到兩支搖桿中間，放不下就抬到搖桿上方（寫入 --dock-bottom）。 */
   static apply(doc: Document): void {
+    HudLayout.placeDockMetrics(doc);
+    HudLayout.placeToast(doc);
+  }
+
+  /** 提示訊息（toast）永遠疊在飛行儀表上方：儀表會因真實物理、展開本趟數字變高 */
+  static placeToast(doc: Document): void {
+    const root = doc.documentElement;
+    const view = doc.defaultView;
+    const dock = doc.getElementById('status-hud');
+    if (!view || !dock) return;
+    const r = dock.getBoundingClientRect();
+    if (r.height < 2 || dock.offsetParent === null) {
+      root.style.removeProperty('--toast-bottom');
+      return;
+    }
+    root.style.setProperty('--toast-bottom', `${Math.round(view.innerHeight - r.top + HudLayout.CLEAR_PX)}px`);
+  }
+
+  private static placeDockMetrics(doc: Document): void {
     const root = doc.documentElement;
     const view = doc.defaultView;
     const scene = doc.getElementById('scene-panel');

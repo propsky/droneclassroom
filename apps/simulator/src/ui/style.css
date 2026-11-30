@@ -1590,8 +1590,8 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #joystick-layer
  * ========================================================================== */
 #toast {
   position: fixed;
-  /* 儀表上方；觸控與直式改到頂列下方（下面是搖桿） */
-  bottom: calc(var(--dock-bottom, var(--sp-4)) + 56px + var(--sp-3));
+  /* 疊在飛行儀表上方（ui/hudLayout.ts 量儀表的上緣寫進 --toast-bottom；儀表會因真實物理、展開而變高） */
+  bottom: var(--toast-bottom, calc(var(--dock-bottom, var(--sp-4)) + 56px + var(--sp-3)));
   left: var(--toast-center, 50%);
   transform: translateX(-50%);
   background: var(--bg-2);
@@ -1614,11 +1614,6 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #joystick-layer
 }
 body.mode-program #toast {
   --toast-center: calc(var(--blockly-w, 420px) + (100vw - var(--blockly-w, 420px)) / 2);
-}
-body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #toast,
-body.portrait-phone #toast {
-  bottom: auto;
-  top: calc(var(--header-h, calc(56px + env(safe-area-inset-top, 0px))) + var(--sp-3));
 }
 #toast.show {
   opacity: 1;
@@ -3426,7 +3421,7 @@ body,
   bottom: calc(var(--dock-bottom, var(--sp-4)) + 56px + var(--sp-2));
 }
 body:has(#pad-ui-hint.show) #toast.show {
-  bottom: calc(var(--dock-bottom, var(--sp-4)) + 56px + var(--sp-2) + 40px + var(--sp-2));
+  bottom: calc(var(--toast-bottom, 88px) + 40px + var(--sp-2));
 }
 
 /* =============================================================================
@@ -4018,10 +4013,10 @@ body.program-resizing * {
 .real-only {
   display: none;
 }
-body.physics-real .real-only {
+body.physics-real:not(.throttle-auto) .real-only {
   display: inline;
 }
-body.physics-real .arcade-only {
+body.physics-real:not(.throttle-auto) .arcade-only {
   display: none;
 }
 
@@ -4069,4 +4064,13 @@ body.physics-real .arcade-only {
 #blockly-div .blocklyTrash {
   opacity: 0.5;
   filter: invert(1);
+}
+
+/* 真實物理儀表：槳流警示（掉進自己的下洗氣流） */
+.physics-wash .value {
+  color: var(--warn);
+  font-weight: 600;
+}
+.physics-wash[hidden] {
+  display: none;
 }

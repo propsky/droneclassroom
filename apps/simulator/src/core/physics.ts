@@ -1,6 +1,6 @@
 // 固定時步物理（60Hz tick）— 每 tick 語意與 legacy 每幀完全相同。
 // 手動：velocity += 推力 → position += velocity → velocity *= DRAG。不推桿即懸停（無重力）。
-// 選配的真實物理（重力＋油門）在 realFlight.ts，一般關卡與足球生效，見 setFlightPhysics。
+// 選配的真實物理（剛體四軸：馬達、姿態迴路、重力）在 realFlight.ts，所有模式都能開，見 setFlightPhysics。
 import {
   droneState,
   flags,
@@ -213,18 +213,15 @@ function stopAtCeiling(): void {
 let ceilingHintAt = 0;
 
 // =============================================================================
-// 真實物理（重力＋油門）— 選配，一般關卡與足球；模型見 realFlight.ts
+// 真實物理（剛體四軸）— 選配；模型見 realFlight.ts、docs/flight-physics.md
 // =============================================================================
 
 /**
- * 這一 tick 該不該走真實物理：開了真實物理、而且在一般關卡（含伺服器重播，那時沒有場次 = idle）
- * 或足球（練習、對戰；參數依手感檔與場地，見 soccer/flightFeel.ts）。
- * 大亂鬥固定簡易物理：鬼抓人的「鬼」推力加倍，接在簡易物理上才調得準。
+ * 這一 tick 該不該走真實物理：開了真實物理就是。一般關卡（含伺服器重播，那時沒有場次 = idle）、
+ * 足球、大亂鬥都吃；手動、程式模式、自動回家也都吃（程式與回家改成位置追蹤，見 realFlight.track）。
  */
 export function realPhysicsOn(): boolean {
-  if (flags.physics !== 'real') return false;
-  const s = GameSession.active;
-  return s === 'level' || s === 'idle' || s === 'soccer-practice' || s === 'soccer-match';
+  return flags.physics === 'real';
 }
 
 /**
@@ -240,10 +237,11 @@ export function setFlightPhysics(mode: FlightPhysics): void {
     droneState.attitudePitch = null;
     droneState.attitudeRoll = null;
   }
+  RealFlight.resetTrack();
   bus.emit('physics-changed', { physics: mode });
 }
 
-/** 真實物理的操控。frame 為 null = 手動被鎖（倒數等）：油門不動、傾角回平 */
+/** 真實物理的操控。frame 為 null = 手動被鎖（倒數等）：手動油門不動、傾角回平 */
 export function applyRealControls(frame: ControlFrame | null, tune?: RealFlightTuning): void {
   if (droneState.frozen) {
     if (!frame?.anyInput) return;
@@ -254,16 +252,13 @@ export function applyRealControls(frame: ControlFrame | null, tune?: RealFlightT
   RealFlight.control(frame, tune);
 }
 
-/** 真實物理的積分。急停中原地懸住（像空拍機的暫停鍵），不受重力 */
+/** 真實物理的積分（剛體 8 個子步）＋地板、天花板。急停中原地懸住（像空拍機的暫停鍵），不受重力 */
 export function integrateReal(tune?: RealFlightTuning): void {
   if (droneState.frozen) return;
-  if (!RealFlight.accelerate(tune)) return;
-  const p = droneState.position;
-  const v = droneState.velocity;
-  p.x += v.x;
-  p.y += v.y;
-  p.z += v.z;
+  if (!RealFlight.step(tune)) return;
+  const wasFlying = droneState.isFlying;
   touchFloor(true);
+  if (wasFlying && droneState.isGrounded) RealFlight.landed();
   stopAtCeiling();
 }
 
@@ -323,6 +318,8 @@ interface AutoPlan {
   duration: number;
   landOnDone: boolean;
   doneToast: string;
+  /** 真實物理回家：先在原高度飛回去、到了才開始下降。這是開始下降時的 elapsed（ms） */
+  descendAt?: number;
 }
 
 let autoPlan: AutoPlan | null = null;
@@ -332,6 +329,11 @@ export const easeInOut = (t: number): number => {
   const u = -2 * t + 2;
   return 1 - (u * u) / 2; // 乘法取代 Math.pow(u,2)：pow 未被規格保證正確捨入
 };
+
+/** 真實物理時自動駕駛追的參考點（tween 推這個，飛控追它） */
+const autoRef = { position: { x: 0, y: 0, z: 0 }, yaw: 0 };
+/** 參考軌跡跑完後，最多再等飛機這麼久（擋住了也不會卡死） */
+const AUTO_SETTLE_MS = 4000;
 
 /** 搖桿起飛鍵：地面上直接切成飛行狀態（回傳是否有起飛，供 UI 提示） */
 export function padTakeoff(): boolean {
@@ -358,7 +360,9 @@ export function goHome(): void {
   }
   droneState.returning = true;
   droneState.frozen = false;
-  droneState.velocity.x = droneState.velocity.y = droneState.velocity.z = 0;
+  // 真實物理有慣性：交給飛控從目前速度接手；簡易物理照舊直接停住
+  if (!realPhysicsOn()) droneState.velocity.x = droneState.velocity.y = droneState.velocity.z = 0;
+  RealFlight.resetTrack();
   // 朝向 0：取最短方向
   let yawDiff = droneState.yaw % (Math.PI * 2);
   while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
@@ -381,7 +385,8 @@ export function autoLand(): void {
   recordAction({ a: 'land' });
   if (droneState.returning || !droneState.isFlying) return;
   droneState.returning = true;
-  droneState.velocity.x = droneState.velocity.y = droneState.velocity.z = 0;
+  if (!realPhysicsOn()) droneState.velocity.x = droneState.velocity.y = droneState.velocity.z = 0;
+  RealFlight.resetTrack();
   autoPlan = {
     from: { ...droneState.position },
     to: { x: droneState.position.x, y: HOME_POSITION.y, z: droneState.position.z },
@@ -394,7 +399,20 @@ export function autoLand(): void {
   };
 }
 
-/** 每 tick 推進自動駕駛 plan */
+/** 自動駕駛結束：落地狀態、清掉計畫、提示 */
+function finishAutopilot(plan: AutoPlan): void {
+  if (plan.landOnDone) {
+    droneState.isFlying = false;
+    droneState.isGrounded = true;
+    resetRealFlight(); // 真實物理：降落後油門歸零，不會一落地又自己飛起來
+  }
+  droneState.returning = false;
+  toast(plan.doneToast, 'success');
+  stateHud('待命');
+  autoPlan = null;
+}
+
+/** 每 tick 推進自動駕駛 plan（簡易物理：直接移動飛機） */
 export function tickAutopilot(dtMs: number): void {
   if (!autoPlan) return;
   autoPlan.elapsed += dtMs;
@@ -409,14 +427,59 @@ export function tickAutopilot(dtMs: number): void {
     copyVec3(droneState.position, autoPlan.to);
     droneState.yaw = autoPlan.toYaw;
     droneState.velocity.x = droneState.velocity.y = droneState.velocity.z = 0;
-    if (autoPlan.landOnDone) {
-      droneState.isFlying = false;
-      droneState.isGrounded = true;
-      resetRealFlight(); // 真實物理：降落後油門歸零，不會一落地又自己飛起來
+    finishAutopilot(autoPlan);
+  }
+}
+
+/**
+ * 真實物理的自動駕駛：同一條 tween 改成參考軌跡，飛控（RealFlight.track）去追。
+ * 回家像空拍機：先在原高度飛回起飛墊上方、停穩了才往下降；原地降落直接下降。
+ * 降落的參考點設在地板下一點，飛機才會真的碰到地；落地才算完成。
+ */
+export function tickAutopilotReal(dtMs: number, tune?: RealFlightTuning): void {
+  const plan = autoPlan;
+  if (!plan) return;
+  plan.elapsed += dtMs;
+  const t = Math.min(plan.elapsed / plan.duration, 1);
+  const e = easeInOut(t);
+  const { from, to, fromYaw, toYaw } = plan;
+  const travel = Math.hypot(to.x - from.x, to.z - from.z) > 0.05;
+  autoRef.position.x = from.x + (to.x - from.x) * e;
+  autoRef.position.z = from.z + (to.z - from.z) * e;
+  autoRef.yaw = fromYaw + (toYaw - fromYaw) * e;
+  if (!plan.landOnDone) {
+    autoRef.position.y = from.y + (to.y - from.y) * e;
+  } else if (!travel) {
+    autoRef.position.y = from.y + (to.y - 0.3 - from.y) * e;
+  } else {
+    // 水平到了才開始降（擋住了也最多等 AUTO_SETTLE_MS）
+    if (plan.descendAt === undefined && t >= 1) {
+      const dx = droneState.position.x - to.x;
+      const dz = droneState.position.z - to.z;
+      if (dx * dx + dz * dz < 0.25 * 0.25 || plan.elapsed - plan.duration > AUTO_SETTLE_MS) plan.descendAt = plan.elapsed;
     }
-    droneState.returning = false;
-    toast(autoPlan.doneToast, 'success');
-    stateHud('待命');
-    autoPlan = null;
+    // 停在地上（降落在別處）也要先升到 1 m 才飛回去
+    const cruise = Math.max(from.y, HOME_POSITION.y + 1);
+    if (plan.descendAt === undefined) autoRef.position.y = from.y + (cruise - from.y) * e;
+    else {
+      const span = Math.max(1000, (cruise - to.y) * 700);
+      const d = Math.min((plan.elapsed - plan.descendAt) / span, 1);
+      autoRef.position.y = cruise + (to.y - 0.3 - cruise) * easeInOut(d);
+    }
+  }
+  RealFlight.track(autoRef, tune);
+  integrateReal(tune);
+  if (t < 1) return;
+  const waited = plan.elapsed - (plan.descendAt ?? plan.duration);
+  const overtime = waited > AUTO_SETTLE_MS + Math.max(1000, (Math.max(from.y, HOME_POSITION.y + 1) - to.y) * 700);
+  const done = plan.landOnDone ? droneState.isGrounded && (!travel || plan.descendAt !== undefined) : RealFlight.settled(autoRef);
+  if (done || overtime) {
+    if (plan.landOnDone && !droneState.isGrounded) {
+      // 擋住了降不下來：原地放下，不要卡在回家狀態
+      droneState.position.y = HOME_POSITION.y;
+      droneState.velocity.x = droneState.velocity.y = droneState.velocity.z = 0;
+    }
+    if (!plan.landOnDone) droneState.yaw = plan.toYaw;
+    finishAutopilot(plan);
   }
 }

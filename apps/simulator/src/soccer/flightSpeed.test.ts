@@ -130,7 +130,7 @@ describe('足球速度對齊場地（鍵盤滿推）', () => {
   });
 });
 
-describe('足球真實物理（油門＋重力）', () => {
+describe('足球真實物理（剛體四軸、Angle 自穩）', () => {
   it('平飛（補油門維持高度）＋滿舵：水平極速 = 這一檔的 m/s（傾角照手感檔）', () => {
     for (const id of ['beginner', 'sim', 'pro'] as const) {
       setSoccerFeel(id);
@@ -171,16 +171,34 @@ describe('足球真實物理（油門＋重力）', () => {
     expect(arcadeLeft).toBeLessThan(0.25);
   });
 
-  it('油門關掉會掉下來（重力），懸停油門停在原高度', () => {
+  it('無定高：油門關掉會掉下來（重力），懸停油門停在原高度', () => {
     inAir(2.5);
     RealFlight.hover();
-    for (let i = 0; i < 120; i++) realTick(idle, 'sim');
-    expect(droneState.position.y).toBeCloseTo(2.5, 6);
+    for (let i = 0; i < 120; i++) realTick(idle, 'angle');
+    expect(Math.abs(droneState.position.y - 2.5)).toBeLessThan(0.01);
 
     realFlight.throttle = 0;
-    for (let i = 0; i < 30; i++) realTick(idle, 'sim');
+    for (let i = 0; i < 30; i++) realTick(idle, 'angle');
     expect(droneState.position.y).toBeLessThan(2.2);
     expect(droneState.velocity.y).toBeLessThan(0);
+  });
+
+  it('定高檔：推油門桿起飛、放開守住高度，全速前飛也不掉高度', () => {
+    resetDroneState();
+    for (let i = 0; i < 45; i++) realTick(key({ lift: 1 }), 'sim');
+    expect(droneState.isFlying).toBe(true);
+    for (let i = 0; i < 120; i++) realTick(idle, 'sim');
+    const held = droneState.position.y;
+    expect(held).toBeGreaterThan(1);
+    for (let i = 0; i < 120; i++) realTick(idle, 'sim');
+    expect(Math.abs(droneState.position.y - held)).toBeLessThan(0.03);
+    for (let i = 0; i < 240; i++) realTick(key({ forward: 1 }), 'sim');
+    expect(Math.abs(droneState.position.y - held)).toBeLessThan(0.2);
+    expect(horizMps()).toBeGreaterThan(SOCCER_FEELS.sim.topSpeed * 0.9);
+    // 往下推到地上：關馬達，不會頂著地
+    for (let i = 0; i < 240; i++) realTick(key({ lift: -1 }), 'sim');
+    expect(droneState.isGrounded).toBe(true);
+    expect(realFlight.throttle).toBe(0);
   });
 
   it('鎖控（開賽倒數）時搖桿無效，地上的油門不會被推上去', () => {
@@ -217,18 +235,14 @@ describe('哪些模式吃真實物理', () => {
     }
   });
 
-  it('關卡與足球（練習、對戰）生效，大亂鬥固定簡易', () => {
+  it('開了真實物理就全部生效：關卡、足球（練習、對戰）、大亂鬥', () => {
     flags.physics = 'real';
     expect(realPhysicsOn()).toBe(true); // idle（伺服器重播）
-    GameSession.enter('soccer-practice');
-    expect(realPhysicsOn()).toBe(true);
-    GameSession.exit('soccer-practice');
-    GameSession.enter('soccer-match');
-    expect(realPhysicsOn()).toBe(true);
-    GameSession.exit('soccer-match');
-    GameSession.enter('arena');
-    expect(realPhysicsOn()).toBe(false);
-    GameSession.exit('arena');
+    for (const s of ['soccer-practice', 'soccer-match', 'arena', 'level'] as const) {
+      GameSession.enter(s);
+      expect(realPhysicsOn(), s).toBe(true);
+      GameSession.exit(s);
+    }
     flags.physics = 'arcade';
     GameSession.enter('soccer-practice');
     expect(realPhysicsOn()).toBe(false);
@@ -236,11 +250,11 @@ describe('哪些模式吃真實物理', () => {
 });
 
 describe('手感列的說明', () => {
-  it('簡易物理寫極速與升降，真實物理寫油門＋重力、會滑行', () => {
+  it('簡易物理寫極速與升降，真實物理寫定高或自己控油門、會滑行', () => {
     expect(soccerFeelNote('sim', 'arcade', 1)).toBe('最快 2.8 m/s・升降 1.6 m/s・放開就停');
     expect(soccerFeelNote('angle', 'arcade', 1)).toContain('不定高');
-    expect(soccerFeelNote('sim', 'real', 1)).toBe('真實物理：油門＋重力，放開會滑行・最快 2.8 m/s');
-    expect(soccerFeelNote('angle', 'real', 1)).toContain('同模擬');
+    expect(soccerFeelNote('sim', 'real', 1)).toBe('真實物理：飛控定高、放開會滑行・最快 2.8 m/s・升降 1.6 m/s');
+    expect(soccerFeelNote('angle', 'real', 1)).toBe('真實物理：自己控油門＋重力，放開會滑行・最快 2.8 m/s');
     expect(soccerFeelNote('pro', 'arcade', soccerSpeedScale(F9A_A.halfZ))).toContain('6.1 m/s');
   });
 });

@@ -30,6 +30,7 @@ import {
 } from './core/recordingSession';
 import { tickFlightPhysics, tickRecordedLevel } from './core/simTick';
 import { realPhysicsOn } from './core/physics';
+import { RealFlight } from './core/realFlight';
 import { GameSession } from './core/session';
 import { getStudentToken } from './net/studentAuth';
 import { API_BASE } from './net/backend';
@@ -165,7 +166,7 @@ initHeaderOverflow(); // header 溢出防護（在 initOverlays 之後：圖標�
 initLevelComplete(); // 過關結算卡（下一關 / 再玩一次）
 initAudio();
 initMotorSound();
-initFlightPhysicsUi(); // 簡易 ↔ 真實物理（記在這台裝置；一般關卡與足球生效）
+initFlightPhysicsUi(); // 簡易 ↔ 真實物理（記在這台裝置；所有模式生效）
 initImpactPopup(); // 撞牆／落地夠快時跳「撞擊 3.2 m/s」
 if (!isPreviewMode()) {
   initWs();
@@ -407,8 +408,9 @@ function fixedTick(nowMs: number): void {
   if (arenaState.active) {
     // 結算停留先鎖輸入、速度歸零，本 tick 的積分才不會再往前滑
     holdArenaFlight();
-    // 大亂鬥鬼抓人：我是鬼 → 推力 ×GHOST_SPEED（非鬼時恆為 1）
-    tickFlightPhysics(feltFrame, arenaThrustScale());
+    // 大亂鬥鬼抓人：我是鬼 → 推力 ×GHOST_SPEED（非鬼時恆為 1）。
+    // 真實物理：同一架飛機阻力變小，極速一樣 ×GHOST_SPEED（傾角、手感不變）
+    tickFlightPhysics(feltFrame, arenaThrustScale(), RealFlight.faster(RealFlight.LEVEL, arenaThrustScale()));
     tickArena();
     arenaClones.tick();
   } else if (soccerState.active) {

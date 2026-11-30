@@ -269,14 +269,14 @@ test.describe('足球練習：鍵盤速度與真實物理', () => {
     const physics = await headerButton(page, 'physics-btn');
     await physics.click();
     await expect(physics).toHaveAttribute('aria-pressed', 'true');
-    await expect(note).toContainText('真實物理：油門＋重力');
+    await expect(note).toContainText('真實物理：飛控定高');
     await expect(page.locator('#physics-live')).toBeVisible();
     const hoverY = await page.evaluate(() => window.CREAFLY.droneState.position.y);
     await page.waitForTimeout(500);
     const stillY = await page.evaluate(() => window.CREAFLY.droneState.position.y);
     expect(Math.abs(stillY - hoverY)).toBeLessThan(0.05);
 
-    // 油門往下推過懸停 → 推力小於重量，會往下掉（簡易物理按下降只是等速下降，這裡要越掉越快）
+    // 定高檔：油門桿往下 = 飛控收油門往下降（推力小於重量才降得下來）
     await page.keyboard.down('ArrowDown');
     await page.waitForTimeout(1200);
     await page.keyboard.up('ArrowDown');
