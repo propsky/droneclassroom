@@ -72,7 +72,7 @@ export class CameraCoverage {
   static officialLevels(): LevelDef[] {
     const root = join(dirname(fileURLToPath(import.meta.url)), '../../public/levels');
     const levels: LevelDef[] = [];
-    for (const file of ['chapter1.json', 'chapter2.json', 'chapter3.json']) {
+    for (const file of ['chapter1.json', 'chapter2.json', 'chapter3.json', 'chapter4.json']) {
       const data = JSON.parse(readFileSync(join(root, file), 'utf8')) as { levels: LevelDef[] };
       levels.push(...data.levels);
     }

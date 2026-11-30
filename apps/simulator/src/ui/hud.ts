@@ -231,6 +231,17 @@ export function initHud(): void {
     if (levelState.current?.returnHome) setReturnHomeStep('pending');
   });
   bus.on('zone-passed', () => updateZoneProgress());
+  // 要停留的任務點：步驟後面寫「停住 1.2／3 秒」
+  bus.on('zone-hold', ({ index, held, need, slowEnough }) => {
+    const step = $('progress-steps')?.children[index] as HTMLElement | undefined;
+    if (!step) return;
+    const base = step.dataset['label'] ?? step.textContent ?? '';
+    step.dataset['label'] = base;
+    let note = '';
+    if (held > 0 && held < need) note = `（停住 ${held.toFixed(1)}／${need} 秒）`;
+    else if (held === 0 && !slowEnough) note = '（太快了，要停住）';
+    step.textContent = base + note;
+  });
   bus.on('balloon-popped', ({ collected, total }) => {
     const bc = $('balloon-count');
     if (bc) bc.textContent = `${collected}/${total}`;
@@ -310,6 +321,7 @@ function initProgressBar(labels: string[]): void {
       const step = document.createElement('div');
       step.className = 'step' + (i === 0 ? ' active' : '');
       step.textContent = `${i + 1}. ${label || `步驟 ${i + 1}`}`;
+      step.dataset['label'] = step.textContent;
       steps.appendChild(step);
     });
   }
@@ -326,6 +338,8 @@ function updateZoneProgress(): void {
   const steps = $('progress-steps');
   steps?.querySelectorAll('.step').forEach((step, i) => {
     step.classList.toggle('completed', !!s.zoneProgress[i]);
+    const label = (step as HTMLElement).dataset['label'];
+    if (s.zoneProgress[i] && label) step.textContent = label;
     step.classList.toggle('active', i === activeIdx);
   });
 }

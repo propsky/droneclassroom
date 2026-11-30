@@ -26,7 +26,8 @@ import {
   type TaskTally,
 } from '@creafly/shared';
 import { readPreviewLevel } from '../preview';
-import { droneState, resetDroneState, HOME_POSITION, flags, simTime } from './droneState';
+import { droneState, resetDroneState, HOME_POSITION, flags, simTime, TICK_HZ } from './droneState';
+import { RealOptions } from './realOptions';
 import { setFlightBounds, setSolidObstacles } from './physics';
 import { bus, toast, sound, stateHud } from './events';
 import { finalizeRecording, recordAction } from './recordingSession';
@@ -76,6 +77,8 @@ export const levelState = {
   rings: [] as MissionRing[],
   ringsCollected: 0,
   zoneProgress: [] as boolean[],
+  /** 要停留的任務點（holdSec）：已經連續待了幾個 tick */
+  zoneHold: [] as number[],
   balloons: [] as (BalloonDef & { popped: boolean })[],
   balloonsCollected: 0,
   balloonsDone: false,
@@ -189,7 +192,7 @@ async function fetchChapter(n: number): Promise<{ chapter: number; name: string;
   }
 }
 
-/** 載入三章關卡，完成後載入預設關（或 URL ?level= 指定關） */
+/** 載入四章關卡（第 4 章是真實物理），完成後載入預設關（或 URL ?level= 指定關） */
 export async function loadChapters(): Promise<void> {
   const preview = readPreviewLevel();
   if (preview) {
@@ -204,14 +207,14 @@ export async function loadChapters(): Promise<void> {
   }
 
   const chapters = (
-    await Promise.all([fetchChapter(1), fetchChapter(2), fetchChapter(3)])
+    await Promise.all([fetchChapter(1), fetchChapter(2), fetchChapter(3), fetchChapter(4)])
   ).filter((c): c is NonNullable<typeof c> => c !== null);
   levelState.chapters = chapters;
   levelState.levels = chapters.flatMap((c) => c.levels);
   console.log(`[Chapter] 載入 ${chapters.map((c) => c.levels.length).join(' + ')} 個關卡`);
   bus.emit('levels-ready', { levels: levelState.levels });
   const lp = new URLSearchParams(location.search).get('level');
-  const requested = /^[123]-[0-6]$/.test(lp ?? '') ? (lp as string) : '1-0';
+  const requested = /^[1-4]-[0-9]$/.test(lp ?? '') ? (lp as string) : '1-0';
   const id = initialLevelResolver?.(levelState.levels, requested) ?? requested;
   void import('../net/levelLoad').then((m) => m.loadLevel(id));
 }
@@ -223,9 +226,11 @@ export async function loadChapters(): Promise<void> {
 export function bootstrapLevelForReplay(level: LevelDef): void {
   const s = levelState;
   s.current = level;
+  RealOptions.setLevel(level);
   s.rings = (level.rings ?? []).map((r) => ({ ...r, passed: false }));
   s.ringsCollected = 0;
   s.zoneProgress = new Array(level.passZones?.length ?? 0).fill(false);
+  s.zoneHold = new Array(level.passZones?.length ?? 0).fill(0);
   s.balloons = (level.balloons ?? []).map((b) => ({ ...b, popped: false }));
   s.balloonsCollected = 0;
   s.balloonsDone = false;
@@ -262,9 +267,11 @@ export function applyLoadLevel(levelId: string): void {
   GameSession.enter('level');
   const s = levelState;
   s.current = level;
+  RealOptions.setLevel(level);
   s.rings = (level.rings ?? []).map((r) => ({ ...r, passed: false }));
   s.ringsCollected = 0;
   s.zoneProgress = new Array(level.passZones?.length ?? 0).fill(false);
+  s.zoneHold = new Array(level.passZones?.length ?? 0).fill(0);
   s.balloons = (level.balloons ?? []).map((b) => ({ ...b, popped: false }));
   s.balloonsCollected = 0;
   s.balloonsDone = false;
@@ -303,9 +310,11 @@ export function applyLoadLevel(levelId: string): void {
 export function clearLevel(): void {
   const s = levelState;
   s.current = null;
+  RealOptions.setLevel(null);
   s.rings = [];
   s.ringsCollected = 0;
   s.zoneProgress = [];
+  s.zoneHold = [];
   s.balloons = [];
   s.balloonsCollected = 0;
   s.balloonsDone = false;
@@ -549,13 +558,34 @@ function checkZones(): void {
   zones.forEach((zone, i) => {
     // 必須照順序：前一步沒完成，這一步尚未啟用
     if (!OrderJudge.isActive(s.zoneProgress, i)) return;
-    if (!PassZoneJudge.satisfies(zone, pose)) return;
+    if (!holdSatisfied(zone, i, PassZoneJudge.satisfies(zone, pose))) return;
     s.zoneProgress[i] = true;
     const done = s.zoneProgress.filter(Boolean).length;
     bus.emit('zone-passed', { index: i, done, total: zones.length });
     toast(`✓ ${zone.label || `步驟 ${i + 1}`}`, 'success');
     sound('ring');
   });
+}
+
+/**
+ * 要停留的任務點（holdSec，選配 maxSpeed）：連續待滿才算；離開或太快就重算。
+ * 沒有 holdSec 的照舊：碰到就算。用 tick 計數，線上與重播一致。
+ */
+function holdSatisfied(zone: NonNullable<LevelDef['passZones']>[number], i: number, inside: boolean): boolean {
+  const need = zone.holdSec ?? 0;
+  const v = droneState.velocity;
+  const slow = zone.maxSpeed === undefined || detHypot3(v.x, v.y, v.z) * TICK_HZ <= zone.maxSpeed;
+  if (!(need > 0)) return inside && slow;
+  const s = levelState;
+  const prev = s.zoneHold[i] ?? 0;
+  const next = inside && slow ? prev + 1 : 0;
+  s.zoneHold[i] = next;
+  const needTicks = Math.round(need * TICK_HZ);
+  // 每 0.1 秒更新一次畫面上的進度
+  if (next !== prev && (next === 0 || next % 6 === 0 || next >= needTicks)) {
+    bus.emit('zone-hold', { index: i, held: Math.min(next, needTicks) / TICK_HZ, need, slowEnough: slow });
+  }
+  return next >= needTicks;
 }
 
 function checkBalloons(): void {

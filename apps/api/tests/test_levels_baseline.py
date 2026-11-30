@@ -30,15 +30,20 @@ OFFICIAL_IDS = frozenset(
         "3-2",
         "3-3",
         "3-4",
+        "4-1",
+        "4-2",
+        "4-3",
+        "4-4",
+        "4-5",
     }
 )
 
 
-def test_load_levels_官方十六關完整() -> None:
+def test_load_levels_官方二十一關完整() -> None:
     levels = load_levels(LEVELS_DIR)
     ids = known_level_ids(levels)
     assert ids == OFFICIAL_IDS
-    assert len(levels.chapters) == 3
+    assert len(levels.chapters) == 4
     ch1 = next(c for c in levels.chapters if c.chapter == 1)
     assert ch1.name == "新手村"
     assert ch1.levels[0].id == "1-0"
@@ -48,7 +53,7 @@ def test_load_levels_官方十六關完整() -> None:
 def test_load_levels_每章關卡數() -> None:
     levels = load_levels(LEVELS_DIR)
     counts = {c.chapter: len(c.levels) for c in levels.chapters}
-    assert counts == {1: 7, 2: 5, 3: 4}
+    assert counts == {1: 7, 2: 5, 3: 4, 4: 5}
 
 
 def test_api_levels_與靜態檔一致(client: TestClient) -> None:

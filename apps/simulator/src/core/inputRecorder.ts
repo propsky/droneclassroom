@@ -12,6 +12,8 @@ import { droneState, flags, realFlight, simTime } from './droneState';
 import { FNV_OFFSET, hashDroneTick, hashToHex } from './simHash';
 import { seedRng } from './rng';
 import { SIM_VERSION } from './simVersion';
+import { RealOptions } from './realOptions';
+import { CrashRewind } from './crashRewind';
 
 export function encodeFrame(f: ControlFrame): RecordedFrame {
   const bits = (f.wantsTakeoff ? FRAME_BIT_TAKEOFF : 0) | (f.anyInput ? FRAME_BIT_ANY_INPUT : 0);
@@ -80,6 +82,8 @@ export function startInputRecording(level: LevelDef): void {
       startTick: inFixedTick ? simTime.tick - 1 : simTime.tick,
       mode: flags.mode,
       ...(flags.physics === 'real' ? { physics: 'real' as const } : {}),
+      // 細項開關一律帶（簡易物理起錄、中途切真實物理也用得到）
+      realOpts: { ...RealOptions.user() },
       initial: {
         position: { x: p.x, y: p.y, z: p.z },
         velocity: { x: v.x, y: v.y, z: v.z },
@@ -97,6 +101,7 @@ export function startInputRecording(level: LevelDef): void {
   };
   // 自動駕駛 plan 是 physics 模組內部狀態，錄不進起點 → 無法重現
   if (droneState.returning) taint('錄製開始時正在自動回家 / 降落');
+  if (CrashRewind.active()) taint('錄製開始時正在墜毀');
 }
 
 /** 不經 ControlFrame 直接改狀態的操作（起降鍵 / 重置 / 急停 / 回家 / 模式 / 程式） */

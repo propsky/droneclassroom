@@ -139,6 +139,13 @@ export const droneState: DroneState = {
   hardLanding: false,
 };
 
+const resetHooks: (() => void)[] = [];
+
+/** 放回起飛墊時一起清掉的狀態（墜毀倒回的路徑記錄等；註冊端在 core 內） */
+export function onDroneReset(fn: () => void): void {
+  resetHooks.push(fn);
+}
+
 /** 把 drone 放回起飛墊（不含關卡任務狀態；那由 level.resetMission 處理） */
 export function resetDroneState(): void {
   copyVec3(droneState.position, HOME_POSITION);
@@ -154,6 +161,7 @@ export function resetDroneState(): void {
   resetRealFlight();
   // 本趟回顧跟這次飛行一起清掉。數字不在 droneState 上，也不進重播 hash。
   FlightReview.reset();
+  for (const fn of resetHooks) fn();
 }
 
 // ---- 共享旗標（core 各模組共用，避免循環 import） ----

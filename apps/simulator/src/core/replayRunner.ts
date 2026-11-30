@@ -7,7 +7,9 @@ import type { InputRecordingV2, RecordedAction } from '@creafly/shared';
 import { advanceSimTick, droneState, flags, loadRealFlight, resetRealFlight, simNowMs, simTime } from './droneState';
 import { seedRng } from './rng';
 import { bootstrapLevelForReplay, levelState, resetMission, resyncLevelPose } from './level';
-import { autoLand, emergencyStop, goHome, padTakeoff, setFlightPhysics } from './physics';
+import { autoLand, emergencyStop, goHome, padTakeoff, resetCrashTracking, setFlightPhysics, setRealOptions } from './physics';
+import { RealOptions } from './realOptions';
+import { normalizeRealOptions } from '@creafly/shared';
 import { programState, runProgram, setMode, stopProgram } from './program';
 import { bus } from './events';
 import { FNV_OFFSET, hashDroneTick, hashToHex } from './simHash';
@@ -59,6 +61,9 @@ function applyAction(a: RecordedAction): void {
     case 'physics':
       if (a.physics) setFlightPhysics(a.physics);
       break;
+    case 'realOpts':
+      if (a.realOpts) setRealOptions(a.realOpts);
+      break;
   }
 }
 
@@ -74,9 +79,14 @@ export async function replayRecording(rec: InputRecordingV2): Promise<ReplayResu
   droneState.isGrounded = init.isGrounded;
   droneState.frozen = init.frozen;
   // 物理模式與真實物理的內部狀態：沒有這兩欄 = 簡易物理（舊錄製）
-  flags.physics = rec.physics === 'real' ? 'real' : 'arcade';
+  // 教真實物理的關卡以伺服器的關卡定義為準：錄製寫簡易物理也照真實物理重播（竄改就對不上 hash）
+  const real = rec.physics === 'real' || rec.level?.physics === 'real' || RealOptions.levelForcesPhysics();
+  flags.physics = real ? 'real' : 'arcade';
   resetRealFlight();
-  if (rec.physics === 'real' && init.real) loadRealFlight(init.real);
+  if (real && init.real) loadRealFlight(init.real);
+  // 真實物理細項：沒有這欄 = 預設值
+  RealOptions.setUser(normalizeRealOptions(rec.realOpts));
+  resetCrashTracking();
   // 錄製起點的位置／機頭是關卡載入後才套的：重新取樣「上一 tick」，第一個 tick 才不會被當成瞬移或轉動
   resyncLevelPose();
   flags.mode = rec.mode;

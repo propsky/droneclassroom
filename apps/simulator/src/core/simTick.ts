@@ -14,8 +14,9 @@ import {
   tickAutopilotReal,
   type ControlFrame,
 } from './physics';
-import { tickLevel } from './level';
-import { tickPen } from './pen';
+import { resyncLevelPose, tickLevel } from './level';
+import { inkPenUp, tickPen } from './pen';
+import { CrashRewind } from './crashRewind';
 import { RealFlight, type RealFlightTuning } from './realFlight';
 import { programPose, programState, syncProgramPose, tickProgram } from './program';
 import { beginRecordedTick, endRecordedTick } from './recordingSession';
@@ -37,6 +38,8 @@ export function tickFlightPhysics(
     droneState.velocity.z = 0;
     return;
   }
+  // 墜毀中：停在撞到的地方，時間到自動倒回（core/crashRewind.ts）
+  if (CrashRewind.tick()) return;
   const real = !!realTune && realPhysicsOn();
   if (real && (programState.running || flags.mode === 'program') && !droneState.returning) {
     // 程式模式＋真實物理：motion plan 推的是參考軌跡，飛控追著飛（會落後、會晃一下才停）。
@@ -66,6 +69,8 @@ export function tickFlightPhysics(
   }
   // 實心方塊 AABB 碰撞（兩種模式都要；大亂鬥掩體也走這裡）
   resolveObstacleCollisions();
+  // 墜毀倒回用的路徑記錄（每 6 tick 一點）
+  CrashRewind.sample();
 }
 
 export interface LevelSimTickOpts {
@@ -82,6 +87,13 @@ export function tickLevelSimulation(opts: LevelSimTickOpts): void {
     velocity: droneState.velocity,
     isFlying: droneState.isFlying,
   });
+  // 墜毀中不判定（摔在地上不算「落地」）。剛倒回：重新取樣上一點，瞬移那一段不算穿圈、不畫線
+  if (CrashRewind.justRewound) {
+    resyncLevelPose();
+    inkPenUp();
+    return;
+  }
+  if (CrashRewind.active() || CrashRewind.imminent()) return;
   // 關卡判定（圈 / zone / 氣球 / faceYaw / duration）
   tickLevel(opts.nowMs);
   // 畫畫教室：墨水取樣（程式 tween 與手動飛行共用同一條路徑）

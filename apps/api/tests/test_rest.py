@@ -11,15 +11,16 @@ from app.rest import API_VERSION, known_level_ids, load_levels
 # ---------- /api/levels ----------
 
 
-def test_levels_三章關卡清單(client: TestClient) -> None:
+def test_levels_四章關卡清單(client: TestClient) -> None:
     r = client.get("/api/levels")
     assert r.status_code == 200
     chapters = r.json()["chapters"]
-    assert [c["chapter"] for c in chapters] == [1, 2, 3]
+    assert [c["chapter"] for c in chapters] == [1, 2, 3, 4]
     assert chapters[0]["name"] == "新手村"
     # 只帶 id / name，不含 rings / passZones 等場景資料
     assert chapters[0]["levels"][0] == {"id": "1-0", "name": "搖桿熱身"}
     assert {lvl["id"] for lvl in chapters[2]["levels"]} == {"3-1", "3-2", "3-3", "3-4"}
+    assert chapters[3]["name"] == "真實物理"
 
 
 def test_load_levels_目錄不存在_回空清單不crash(tmp_path: Path) -> None:

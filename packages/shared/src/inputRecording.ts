@@ -10,6 +10,7 @@
 //   - initial / startTick / mode：錄製起點的無人機狀態、模擬 tick 與操控模式
 //   - physics / initial.real：真實物理模式（重力＋油門）。沒有這兩欄 = 原本的簡易物理，舊錄製不受影響
 import type { LevelDef } from './levels';
+import { isRealOptions, type RealFlightOptions } from './realFlightOptions';
 
 /** 手動飛行的物理：arcade = 原本的簡易物理（放開就停、沒有重力）；real = 重力＋油門＋傾斜才會走 */
 export type FlightPhysics = 'arcade' | 'real';
@@ -30,7 +31,8 @@ export type RecordedActionKind =
   | 'stop'
   | 'mode'
   | 'run'
-  | 'physics';
+  | 'physics'
+  | 'realOpts';
 
 export interface RecordedAction {
   /** 套用在第 t 個錄製 tick 的物理之前（t = 當時已錄 tick 數） */
@@ -44,6 +46,8 @@ export interface RecordedAction {
   code?: string;
   /** a='physics'：切到哪一種物理 */
   physics?: FlightPhysics;
+  /** a='realOpts'：真實物理的細項開關改成這樣（學生的設定，不含關卡強制） */
+  realOpts?: RealFlightOptions;
 }
 
 /** 真實物理的內部狀態（油門設定、實際推力、傾角、懸停卡點）。錄製起點要帶，重播才接得上 */
@@ -101,6 +105,8 @@ export interface InputRecordingV2 {
   mode: 'manual' | 'program';
   /** 錄製起點是真實物理才有（'real'）；沒有 = 簡易物理 */
   physics?: FlightPhysics;
+  /** 錄製起點的真實物理細項（學生的設定）；沒有 = 預設值 */
+  realOpts?: RealFlightOptions;
   initial: RecordedDroneState;
   /** 錄製 tick 數（= frames.length） */
   ticks: number;
@@ -144,7 +150,7 @@ export function isInputRecordingV2(v: unknown): v is InputRecordingV2 {
 }
 
 const ACTION_KINDS: ReadonlySet<string> = new Set([
-  'takeoff', 'land', 'home', 'estop', 'reset', 'stop', 'mode', 'run', 'physics',
+  'takeoff', 'land', 'home', 'estop', 'reset', 'stop', 'mode', 'run', 'physics', 'realOpts',
 ]);
 
 /** 結構校驗：欄位齊全、tick 數一致、操作與區段落在錄製範圍內 */
@@ -163,8 +169,10 @@ export function validateRecording(rec: InputRecordingV2): string | null {
     if (a.a === 'run' && typeof a.code !== 'string') return 'run 操作缺 code';
     if (a.a === 'mode' && a.mode !== 'manual' && a.mode !== 'program') return 'mode 操作缺 mode';
     if (a.a === 'physics' && a.physics !== 'arcade' && a.physics !== 'real') return 'physics 操作缺 physics';
+    if (a.a === 'realOpts' && !isRealOptions(a.realOpts)) return 'realOpts 操作格式錯誤';
     lastT = a.t;
   }
+  if (rec.realOpts !== undefined && !isRealOptions(rec.realOpts)) return 'realOpts 格式錯誤';
   const real = rec.initial.real;
   if (real !== undefined) {
     const nums = [real?.throttle, real?.thrust, real?.pitch, real?.roll, real?.detent];

@@ -29,6 +29,7 @@ import {
   type Vec3,
 } from './droneState';
 import type { ControlFrame } from './physics';
+import { RealOptions } from './realOptions';
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 const abs = (v: number): number => (v < 0 ? -v : v);
@@ -77,6 +78,8 @@ export class RealFlight {
   static readonly DETENT_TICKS = 15;
   /** 起飛鍵直接給的油門：比懸停多一點，慢慢升起 */
   static readonly TAKEOFF_THROTTLE = 0.6;
+  /** 一般關卡、大亂鬥開「定高輔助」時，油門桿滿桿的升降速度（m/s） */
+  static readonly ASSIST_CLIMB = 1.5;
   /** 起飛鍵（定高、位置追蹤）：升到地面上方這麼高 */
   static readonly TAKEOFF_HEIGHT = 1;
   /** 最大傾角（弧度，25°） */
@@ -200,7 +203,8 @@ export class RealFlight {
 
   /** 推力往上的分量減掉重力（m/s²）：正 = 往上加速，0 = 力平衡 */
   static netLift(): number {
-    return RealFlight.thrustAccel() * RealFlight.groundEffect() * detCos(RealFlight.tilt()) - RealFlight.G;
+    const ge = RealOptions.effective().groundEffect ? RealFlight.groundEffect() : 1;
+    return RealFlight.thrustAccel() * ge * detCos(RealFlight.tilt()) - RealFlight.G;
   }
 
   /**
@@ -262,6 +266,9 @@ export class RealFlight {
   // ---------------------------------------------------------------------------
   // 外迴圈：搖桿 → 目標
   // ---------------------------------------------------------------------------
+  private static windTmp = { x: 0, z: 0 };
+  /** 這一 tick 的風（m/s，世界座標；儀表、風向袋用） */
+  static lastWind = { x: 0, z: 0 };
   /** 上一 tick 的槳流嚴重度 0～1（儀表顯示用，不進 hash） */
   static lastWash = 0;
   /** 油門是飛控在控（定高、位置追蹤）還是飛手在控（儀表顯示用） */
@@ -281,9 +288,10 @@ export class RealFlight {
     const r = realFlight;
     const flying = droneState.isFlying;
     const lift = frame ? clamp(frame.lift, -1, 1) : 0;
-    RealFlight.autoThrottle = tune.climb !== undefined;
-    if (tune.climb !== undefined) {
-      RealFlight.altitudeHold(lift, tune.climb);
+    const climb = tune.climb ?? (RealOptions.effective().altHold ? RealFlight.ASSIST_CLIMB : undefined);
+    RealFlight.autoThrottle = climb !== undefined;
+    if (climb !== undefined) {
+      RealFlight.altitudeHold(lift, climb);
     } else if (frame) {
       if (lift === 0) r.detent = 0;
       else if (r.detent > 0) r.detent--;
@@ -409,10 +417,14 @@ export class RealFlight {
     // 水平：PD + 參考速度前饋 + 抵消參考速度下的阻力
     const kp = 3;
     const kd = 3.4;
-    const sr = Math.sqrt(vrx * vrx + vrz * vrz);
+    // 阻力是對空氣的速度：有風時飛控要多頂著風（真的飛控靠積分，這裡直接前饋風速）
+    const w = RealOptions.windAt(simTime.tick, p.y, RealFlight.windTmp);
+    const arx = vrx - w.x;
+    const arz = vrz - w.z;
+    const sr = Math.sqrt(arx * arx + arz * arz);
     const dragK = tune.dragLinear + tune.dragQuad * sr;
-    let ax = kp * (ref.position.x - p.x) + kd * (vrx - vx) + dragK * vrx;
-    let az = kp * (ref.position.z - p.z) + kd * (vrz - vz) + dragK * vrz;
+    let ax = kp * (ref.position.x - p.x) + kd * (vrx - vx) + dragK * arx;
+    let az = kp * (ref.position.z - p.z) + kd * (vrz - vz) + dragK * arz;
     const aMax = RealFlight.G * tune.maxTilt; // tan θ ≈ θ（25° 時差 3%）
     const am = Math.sqrt(ax * ax + az * az);
     if (am > aMax) {
@@ -487,6 +499,12 @@ export class RealFlight {
     const f = forwardVec(droneState.yaw);
     const rv = rightVec(droneState.yaw);
     let washMax = 0;
+    const opts = RealOptions.effective();
+    const useGround = opts.groundEffect;
+    const useWash = opts.propWash;
+    const wind = RealOptions.windAt(simTime.tick, p.y, RealFlight.lastWind);
+    const wx = wind.x;
+    const wz = wind.z;
 
     for (let s = 0; s < RealFlight.SUBSTEPS; s++) {
       // ---- 角度 P → 角速度 PI → 混控 ----
@@ -524,12 +542,14 @@ export class RealFlight {
       }
 
       // ---- 每顆馬達的推力（地面效應、槳流） ----
-      const ge = RealFlight.groundEffect(p.y);
+      const ge = useGround ? RealFlight.groundEffect(p.y) : 1;
       const tilt = Math.sqrt(r.pitch * r.pitch + r.roll * r.roll);
       const cosT = detCos(tilt);
       const raw = (motors[0]! + motors[1]! + motors[2]! + motors[3]!) * ma * ge;
-      const side = Math.sqrt(vx * vx + vz * vz);
-      const wash = airborne ? RealFlight.washLevel(-vy * cosT, side, raw) : 0;
+      const ax0 = vx - wx;
+      const az0 = vz - wz;
+      const side = Math.sqrt(ax0 * ax0 + az0 * az0);
+      const wash = airborne && useWash ? RealFlight.washLevel(-vy * cosT, side, raw) : 0;
       if (wash > washMax) washMax = wash;
       let total = 0;
       let tq = 0;
@@ -581,11 +601,14 @@ export class RealFlight {
         az = f.z * fwd + rv.z * rgt;
       }
       const up = total * detCos(tl) - G;
-      const speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      // 阻力對空氣的速度（有風時 = 地速 − 風速）
+      const rx = vx - wx;
+      const rz = vz - wz;
+      const speed = Math.sqrt(rx * rx + vy * vy + rz * rz);
       const kd = tune.dragLinear + tune.dragQuad * speed;
-      vx += (ax - kd * vx) * H;
+      vx += (ax - kd * rx) * H;
       vy += (up - kd * vy) * H;
-      vz += (az - kd * vz) * H;
+      vz += (az - kd * rz) * H;
       p.x += vx * H;
       p.y += vy * H;
       p.z += vz * H;

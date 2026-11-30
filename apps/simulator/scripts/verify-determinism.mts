@@ -73,6 +73,8 @@ interface Result {
   realWashMax: number;
   realProgramHash: string;
   realProgramFinished: boolean;
+  realCrashed: boolean;
+  realRewound: boolean;
   ticks: number;
   ringsCollected: number;
   programFinished: boolean;
@@ -93,6 +95,7 @@ if (n1.ringsCollected < 1) bad(`場景應至少穿過 1 圈（實際 ${n1.ringsC
 if (n1.realMaxY < 2 || !n1.realLanded) bad(`真實物理段應飛高再落地（最高 ${n1.realMaxY.toFixed(2)} m、落地 ${n1.realLanded}）`);
 if (n1.realWashMax < 0.3) bad(`真實物理段應掉進槳流（最嚴重 ${n1.realWashMax.toFixed(2)}）`);
 if (!n1.realProgramFinished) bad('真實物理的程式段未在限時內結束');
+if (!n1.realCrashed || !n1.realRewound) bad(`真實物理墜毀段應撞牆並倒回（撞 ${n1.realCrashed}、倒回 ${n1.realRewound}）`);
 const same = (a: Result, b: Result): boolean =>
   a.manualHash === b.manualHash && a.programHash === b.programHash && a.realHash === b.realHash && a.realProgramHash === b.realProgramHash;
 if (same(n1, n2)) {

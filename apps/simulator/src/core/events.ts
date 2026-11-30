@@ -65,6 +65,14 @@ export interface CoreEventMap {
   'trail-clear': Record<string, never>;
   /** 撞牆／障礙／落地夠快（core/impact.ts）：畫面跳「撞擊 3.2 m/s」 */
   'impact': { speed: number; surface: import('./impact').ImpactSurface };
+  /** 要停留的任務點：已待了幾秒（held）／要幾秒（need）；slowEnough = 速度有沒有夠慢 */
+  'zone-hold': { index: number; held: number; need: number; slowEnough: boolean };
+  /** 真實物理撞太快 → 墜毀（core/crashRewind.ts）；freezeSec 秒後自動倒回 backSec 秒前 */
+  'crash': { speed: number; surface: import('./impact').ImpactSurface; freezeSec: number; backSec: number };
+  /** 墜毀後倒回（seconds：實際倒回幾秒；0 = 沒有記錄，回到起飛墊） */
+  'rewind': { seconds: number };
+  /** 真實物理細項開關改了（含關卡強制的變動） */
+  'real-options-changed': Record<string, never>;
   /** 簡易物理 ↔ 真實物理切換（core/physics.ts setFlightPhysics） */
   'physics-changed': { physics: import('@creafly/shared').FlightPhysics };
   // ---- 畫畫教室（core/pen.ts → render/ink.ts + ui）----

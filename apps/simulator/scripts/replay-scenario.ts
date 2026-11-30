@@ -7,13 +7,15 @@
 //   4. 程式模式（motion plan、async 指令鏈、cf_random 可播種 PRNG、
 //      cf_elapsed 模擬時間條件、畫筆隨機色）
 //   5. 真實物理：剛體四軸（馬達延遲、姿態迴路、地面效應、槳流雜湊噪聲、落地）
-//   6. 真實物理的程式模式與一鍵回家（飛控追參考軌跡）
+//   6. 真實物理的程式模式與一鍵回家（飛控追參考軌跡），強風（陣風雜湊噪聲）下
+//   7. 真實物理撞牆墜毀 → 倒回（路徑記錄、定高輔助）
 // 逐 tick 對無人機狀態 hash（FNV-1a 64，吃 Float64 位元），輸出最終 hash。
 import type { LevelDef } from '@creafly/shared';
 import {
   TICK_MS,
   advanceSimTick,
   droneState,
+  realFlight,
   flags,
   resetDroneState,
   simNowMs,
@@ -34,6 +36,9 @@ import { programState, runProgram, setMode, tickProgram } from '../src/core/prog
 import { goHome, setFlightPhysics } from '../src/core/physics';
 import { tickFlightPhysics } from '../src/core/simTick';
 import { RealFlight } from '../src/core/realFlight';
+import { RealOptions } from '../src/core/realOptions';
+import { CrashRewind } from '../src/core/crashRewind';
+import { DEFAULT_REAL_OPTIONS } from '@creafly/shared';
 import { seedRng } from '../src/core/rng';
 import { bus } from '../src/core/events';
 
@@ -91,11 +96,18 @@ function realFrame(t: number): ControlFrame {
   // 起飛後照高度加減油門（輸入只由 tick 與狀態決定，仍是確定性的），在 6 m 上下飛
   if (t < 120) f.lift = t < 70 ? 1 : 0;
   else if (t >= 560 && t < 590) f.lift = -1; // 收油門往下掉
-  else if (t >= 590 && t < 700) {
+  else if (t >= 590 && t < 625) {
     f.lift = 1; // 再補油門：掉進自己的下洗氣流（槳流）
     f.forward = 0;
     f.right = 0;
-  } else f.lift = droneState.position.y < 6 ? 0.25 : -0.25;
+  } else {
+    // 照高度與爬升速度加減油門，守在 6 m 上下（輸入只由狀態決定，仍是確定性的）
+    const vz = droneState.velocity.y * 60;
+    let want = (6 - droneState.position.y) * 1.2;
+    want = want > 1 ? 1 : want < -1 ? -1 : want;
+    const target = RealFlight.HOVER * (1 + 0.5 * (want - vz)) * 1.08;
+    f.lift = realFlight.throttle < target - 0.01 ? 1 : realFlight.throttle > target + 0.01 ? -1 : 0;
+  }
   if (t >= 900) {
     f.lift = -1;
     f.forward = 0;
@@ -115,6 +127,9 @@ export interface ScenarioResult {
   /** 真實物理的程式＋回家段 */
   realProgramHash: string;
   realProgramFinished: boolean;
+  /** 墜毀段：撞到牆、而且倒回了 */
+  realCrashed: boolean;
+  realRewound: boolean;
   ticks: number;
   ringsCollected: number;
   programFinished: boolean;
@@ -187,9 +202,10 @@ export async function runScenario(): Promise<ScenarioResult> {
   off();
   const programHash = hashToHex(h);
 
-  // ---- 真實物理段 ----
+  // ---- 真實物理段（手動油門；墜毀另一段測，這段關掉）----
   resetDroneState();
   flags.physics = 'real';
+  RealOptions.setUser({ ...DEFAULT_REAL_OPTIONS, crash: false });
   h = FNV_OFFSET;
   let realMaxY = 0;
   let realWashMax = 0;
@@ -205,9 +221,11 @@ export async function runScenario(): Promise<ScenarioResult> {
     h = hashDroneTick(h);
   }
   const realHash = hashToHex(h);
+  const realLanded = droneState.isGrounded;
 
-  // ---- 真實物理的程式模式 → 一鍵回家（飛控追參考軌跡）----
+  // ---- 真實物理的程式模式 → 一鍵回家（飛控追參考軌跡），吹強風 ----
   resetDroneState();
+  RealOptions.setUser({ ...DEFAULT_REAL_OPTIONS, wind: 'strong' });
   setMode('program');
   let realFinished = false;
   const off2 = bus.on('program-running', ({ running }) => {
@@ -235,6 +253,30 @@ export async function runScenario(): Promise<ScenarioResult> {
     tickFlightPhysics(idle, 1, RealFlight.LEVEL);
     h = hashDroneTick(h);
   }
+
+  // ---- 撞牆墜毀 → 倒回（定高輔助、沒有風）----
+  setMode('manual');
+  RealOptions.setUser({ ...DEFAULT_REAL_OPTIONS, altHold: true, wind: 'off' });
+  resetDroneState();
+  droneState.position.y = 22.9;
+  droneState.position.z = -18;
+  droneState.isGrounded = false;
+  droneState.isFlying = true;
+  RealFlight.hover();
+  let realCrashed = false;
+  let realRewound = false;
+  const off3 = bus.on('crash', () => (realCrashed = true));
+  const off4 = bus.on('rewind', () => (realRewound = true));
+  const push: ControlFrame = { ...idle, forward: 1, anyInput: true };
+  for (let t = 0; t < 420; t++) {
+    advanceSimTick();
+    tickFlightPhysics(realRewound ? idle : push, 1, RealFlight.LEVEL);
+    h = hashDroneTick(h);
+  }
+  off3();
+  off4();
+  CrashRewind.reset();
+  RealOptions.setUser({ ...DEFAULT_REAL_OPTIONS });
   const realProgramHash = hashToHex(h);
   setFlightPhysics('arcade');
   flags.physics = 'arcade';
@@ -244,10 +286,12 @@ export async function runScenario(): Promise<ScenarioResult> {
     programHash,
     realHash,
     realMaxY,
-    realLanded: droneState.isGrounded,
+    realLanded,
     realWashMax,
     realProgramHash,
     realProgramFinished,
+    realCrashed,
+    realRewound,
     ticks: MANUAL_TICKS * 2 + pt,
     ringsCollected,
     programFinished: finished,

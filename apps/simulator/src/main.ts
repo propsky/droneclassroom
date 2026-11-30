@@ -43,6 +43,7 @@ import { InkVisual } from './render/ink';
 import { GuideVisual } from './render/guide';
 import { FlightFenceVisual } from './render/flightFence';
 import { ScaleReference } from './render/scaleReference';
+import { WindsockVisual } from './render/windsock';
 import { initScaleReferenceToggle } from './ui/scaleReferenceToggle';
 import { CourseScale } from './render/courseScale';
 import { CameraRig } from './render/cameras';
@@ -131,6 +132,8 @@ new PlaygroundScene(world.scene);
 // ⚽ 足球：場地 / 球門（Havok 門框碰撞）/ 球形保護框 / 隊色分身＋前鋒彩帶
 // （訂閱 soccer-entered / soccer-exited 自動建與清）
 const soccerVisuals = new SoccerFieldVisuals(world.scene, droneVisual, world.shadowGenerator);
+// 風向袋：開了真實物理、而且有風才出現（起飛墊右前方）
+new WindsockVisual(world.scene);
 const cameraRig = new CameraRig(world.scene);
 cameraRig.snapBehindDrone();
 

@@ -63,6 +63,14 @@
                             <h3 id="settings-flight-title" class="settings-group-title">飛行</h3>
                             <button id="view-btn" class="header-btn" title="切換視角：第三人稱 / 考證視角 / 第一人稱（鍵盤 C）"><span class="btn-ic" data-icon="eye"></span><span>視角：第三人稱</span></button>
                             <button id="physics-btn" class="header-btn" type="button" aria-pressed="false" title="切換飛行物理：簡易（放開就停）／真實（四軸剛體：重力、慣性、馬達延遲、槳流）。所有模式都生效"><span class="btn-ic" data-icon="atom"></span><span>物理：簡易</span></button>
+                            <!-- 真實物理的細項（開了真實物理才顯示；關卡強制的項目會鎖住） -->
+                            <div id="real-opts" class="real-opts" role="group" aria-label="真實物理細項">
+                                <button id="real-opt-altHold" class="header-btn real-opt" type="button" aria-pressed="false" title="油門桿變成升降速度，放開就守住高度（像空拍機）。足球依手感檔"><span>定高輔助</span></button>
+                                <button id="real-opt-groundEffect" class="header-btn real-opt" type="button" aria-pressed="true" title="貼近地面時推力變大，懸停油門就能離地"><span>地面效應</span></button>
+                                <button id="real-opt-propWash" class="header-btn real-opt" type="button" aria-pressed="true" title="往下掉太快再補油門，會掉進自己吹下去的亂流：推力變小、機身會抖"><span>槳流</span></button>
+                                <button id="real-opt-crash" class="header-btn real-opt" type="button" aria-pressed="true" title="撞牆超過 4 m/s、摔地超過 5 m/s 就墜毀，1.5 秒後倒回 5 秒前接著飛（一般關卡的手動飛行）"><span>撞太快會墜毀</span></button>
+                                <button id="real-opt-wind" class="header-btn real-opt real-opt-cycle" type="button" title="點一下換：依關卡／關／微風 2 m/s／強風 4.5 m/s（足球在室內沒有風）"><span>風：依關卡</span></button>
+                            </div>
                             <button id="scale-ref-btn" class="header-btn" type="button" aria-pressed="false" title="顯示 1 公尺格線、距離標籤和課桌椅，看出場地和無人機有多大"><span class="btn-ic" data-icon="ruler"></span><span>比例尺：關</span></button>
                         </section>
                         <section class="settings-group" aria-labelledby="settings-control-title">

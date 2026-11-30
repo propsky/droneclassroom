@@ -1,5 +1,6 @@
 // 關卡 JSON schema 型別 — 與 legacy levels/chapter{1,2,3}.json 完全相容。
 // 座標系慣例：右手系、機頭朝 -Z、yaw 正向 = 左轉（與 legacy Three.js 版一致）。
+import type { RealFlightOptions, WindDef } from './realFlightOptions';
 
 /**
  * 物件物理屬性（選填）。
@@ -75,6 +76,10 @@ interface PassZoneBase {
   markerDiameter?: number;
   /** 觸發體水平半徑（heading/altitude）；未設定 = 不限水平位置 */
   triggerRadius?: number;
+  /** 要連續待在裡面這麼多秒才算（懸停、停住）；未設定 = 碰到就算 */
+  holdSec?: number;
+  /** 待在裡面時速度不能超過這個（m/s），用來要求「停住」；未設定 = 不限 */
+  maxSpeed?: number;
 }
 
 export interface AltitudeZone extends PassZoneBase {
@@ -187,6 +192,12 @@ export interface LevelDef {
   obstacles?: ObstacleDef[];
   balloons?: BalloonDef[];
   passZones?: PassZoneDef[];
+  /** 'real'＝這關一定用真實物理（教力與運動用），學生不能切回簡易 */
+  physics?: 'real';
+  /** 真實物理的細項：關卡強制的項目，學生改不了（見 RealFlightOptions） */
+  realOptions?: Partial<RealFlightOptions>;
+  /** 這關的風（只在真實物理生效；細項「風：依關卡」時才吹） */
+  wind?: WindDef;
 }
 
 export interface ChapterDef {

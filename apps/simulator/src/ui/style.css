@@ -4074,3 +4074,98 @@ body.physics-real:not(.throttle-auto) .arcade-only {
 .physics-wash[hidden] {
   display: none;
 }
+
+/* 真實物理細項（設定面板「飛行」組，物理按鈕底下縮排） */
+.real-opts {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 var(--sp-1) var(--sp-5);
+  padding-left: var(--sp-2);
+  border-left: 1px solid var(--line);
+}
+body.physics-real .real-opts {
+  display: flex;
+}
+#header .settings-panel .real-opt {
+  height: 34px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+#header .settings-panel .real-opt[aria-pressed='true'],
+#header .settings-panel .real-opt-cycle {
+  color: var(--text-1);
+}
+#header .settings-panel .real-opt:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+#header .settings-panel .real-opt:disabled::before {
+  content: '鎖';
+  flex: none;
+  padding: 0 4px;
+  margin-right: 2px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 16px;
+  background: var(--bg-3);
+  color: var(--text-2);
+}
+#header .settings-panel .real-opt-cycle::after {
+  content: '切換';
+  flex: none;
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+#physics-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* 真實物理儀表：風 */
+.physics-wind .value {
+  color: var(--brand);
+}
+.physics-wind[hidden] {
+  display: none;
+}
+
+/* 墜毀浮字：比撞擊提示大、停久一點 */
+.impact-pop.tone-crash {
+  border-color: var(--danger);
+  color: #fff;
+  background: color-mix(in srgb, var(--danger) 78%, var(--bg-2));
+  font-size: var(--fs-xl);
+  white-space: normal;
+  text-align: center;
+  max-width: min(420px, 90%);
+}
+.impact-pop .impact-sub {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  opacity: 0.9;
+}
+@media (orientation: portrait) and (max-width: 520px) {
+  #header .settings-panel .real-opt-cycle::after {
+    display: none;
+  }
+  #header .settings-panel .real-opt {
+    height: auto;
+    min-height: 34px;
+    padding-top: var(--sp-1);
+    padding-bottom: var(--sp-1);
+    white-space: normal;
+    text-align: left;
+  }
+  #header .settings-panel .header-btn.real-opt > span:not(.btn-ic) {
+    white-space: normal;
+    text-overflow: clip;
+  }
+  .real-opts {
+    margin-left: var(--sp-2);
+  }
+}

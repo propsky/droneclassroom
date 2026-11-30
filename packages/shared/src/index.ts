@@ -20,5 +20,6 @@ export * from './rng';
 export * from './progressMerge';
 export * from './browserSupport';
 export * from './inputRecording';
+export * from './realFlightOptions';
 export * from './executionMode';
 export * from './sceneEnv';

@@ -5,9 +5,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { InputRecordingV2, LevelDef } from '@creafly/shared';
-import { advanceSimTick, flags, simNowMs, simTime } from './droneState';
+import { advanceSimTick, droneState, flags, realFlight, simNowMs, simTime } from './droneState';
 import { applyLoadLevel, armLevelStart, levelState, resetMission } from './level';
-import { emergencyStop, goHome, padTakeoff, autoLand, setFlightPhysics, type ControlFrame } from './physics';
+import { emergencyStop, goHome, padTakeoff, autoLand, setFlightPhysics, setRealOptions, type ControlFrame } from './physics';
+import { DEFAULT_REAL_OPTIONS } from '@creafly/shared';
+import { RealOptions } from './realOptions';
 import { programState, runProgram, setMode, stopProgram } from './program';
 import { bus } from './events';
 import {
@@ -27,7 +29,15 @@ import { DISPATCH_HOLD_UNVERIFIABLE } from './inputRecorder';
 import { StudentDispatch } from '../net/studentDispatch';
 
 const ch1 = JSON.parse(readFileSync(join(__dirname, '../../public/levels/chapter1.json'), 'utf-8'));
-const levels: LevelDef[] = Array.isArray(ch1) ? ch1 : ch1.levels;
+const ch4 = JSON.parse(readFileSync(join(__dirname, '../../public/levels/chapter4.json'), 'utf-8'));
+const WALL_WIND: LevelDef = {
+  id: '9-9',
+  name: '牆與風',
+  rings: [],
+  obstacles: [{ type: 'cube', solid: true, x: 0, y: 2, z: -12, size: 4 }],
+  wind: { fromDeg: 60, speed: 2.5, gust: 1.2 },
+};
+const levels: LevelDef[] = [...(Array.isArray(ch1) ? ch1 : ch1.levels), ...ch4.levels, WALL_WIND];
 
 const idle: ControlFrame = { lift: 0, forward: 0, right: 0, yawDelta: 0, wantsTakeoff: false, anyInput: false };
 const up: ControlFrame = { ...idle, lift: 1, wantsTakeoff: true, anyInput: true };
@@ -119,6 +129,7 @@ beforeEach(async () => {
   flags.countdownActive = false;
   flags.paused = false;
   flags.physics = 'arcade';
+  RealOptions.setUser({ ...DEFAULT_REAL_OPTIONS });
 });
 
 describe('錄製 ↔ 重播一致', () => {
@@ -273,6 +284,65 @@ describe('錄製 ↔ 重播一致', () => {
     const rec = finalizeRecording();
     expect(rec?.physics).toBe('real');
     await expectReplayMatches(rec);
+  });
+
+  it('真實物理細項：風、墜毀倒回、停留任務點、中途改設定，重播都一致', async () => {
+    setFlightPhysics('real');
+    setRealOptions({ ...DEFAULT_REAL_OPTIONS, altHold: true });
+    load('9-9');
+    startTiming();
+    await fly(up, 70);
+    await fly(idle, 80, 2);
+    await fly(fwd, 260, 3); // 一路撞上牆 → 墜毀、倒回
+    await fly(idle, 120, 2);
+    setRealOptions({ ...DEFAULT_REAL_OPTIONS, altHold: false, wind: 'strong', propWash: false });
+    await fly(down, 40);
+    await fly(turn, 60, 2);
+    await fly(idle, 60);
+    const rec = finalizeRecording();
+    expect(rec?.realOpts?.altHold).toBe(true);
+    expect(rec?.actions.some((a) => a.a === 'realOpts')).toBe(true);
+    await expectReplayMatches(rec);
+    // 反向：拿掉中途改設定的那個操作 → 軌跡不同（確定設定真的有被重播）
+    const noOpts = structuredClone(rec!);
+    noOpts.actions = noOpts.actions.filter((a) => a.a !== 'realOpts');
+    expect((await replayRecording(noOpts)).replayHash).not.toBe(rec!.replayHash);
+  });
+
+  it('第 4 章 4-1 懸停過關：停留計時跟著 tick 走，重播一樣過關', async () => {
+    load('4-1');
+    setFlightPhysics('real');
+    startTiming();
+    // 照儀表控油門：先停在 2 m，停滿 3 秒後慢慢降
+    for (let i = 0; i < 1500 && completeCount === 0; i++) {
+      const vz = droneState.velocity.y * 60;
+      const ty = levelState.zoneProgress[1] ? 0 : 2;
+      const want = Math.max(levelState.zoneProgress[1] ? -0.6 : -1, Math.min(1, (ty - droneState.position.y) * 1.2));
+      const target = 0.5 * (1 + 0.5 * (want - vz));
+      const lift = realFlight.throttle < target - 0.01 ? 1 : realFlight.throttle > target + 0.01 ? -1 : 0;
+      await renderFrame([{ ...idle, lift, anyInput: true }]);
+    }
+    expect(completeCount).toBe(1);
+    await expectReplayMatches(completedLog, true);
+  });
+
+  it('第 4 章：錄製寫成簡易物理也照真實物理重播（竄改切不回簡易）', async () => {
+    load('4-1');
+    setFlightPhysics('real');
+    startTiming();
+    await fly(up, 60);
+    await fly(idle, 30);
+    setFlightPhysics('arcade'); // 被關卡擋下
+    expect(flags.physics).toBe('real');
+    await fly(fwd, 40, 2);
+    const rec = finalizeRecording();
+    await expectReplayMatches(rec);
+    const forged = structuredClone(rec!);
+    delete forged.physics;
+    expect((await replayRecording(forged)).replayHash).toBe(rec!.replayHash);
+    forged.actions.push({ t: 10, a: 'physics', physics: 'arcade', inTick: false });
+    forged.actions.sort((a, b) => a.t - b.t);
+    expect((await replayRecording(forged)).replayHash).toBe(rec!.replayHash);
   });
 
   it('計時中切換物理（地上切真實、空中切回簡易再切真實）', async () => {

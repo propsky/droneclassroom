@@ -4,6 +4,7 @@
 import {
   droneState,
   flags,
+  realFlight,
   resetRealFlight,
   HOME_POSITION,
   THRUST,
@@ -18,13 +19,14 @@ import {
   distVec3,
   type Vec3,
 } from './droneState';
-import { FlightArea, type FlightBounds, type FlightPhysics } from '@creafly/shared';
+import { FlightArea, type FlightBounds, type FlightPhysics, type RealFlightOptions } from '@creafly/shared';
 import { bus, toast, sound, stateHud } from './events';
 import { SimpleBackend, type PhysicsBackend } from './physicsBackend';
 import { recordAction } from './inputRecorder';
 import { RealFlight, type RealFlightTuning } from './realFlight';
 import { ImpactWatch } from './impact';
-import { GameSession } from './session';
+import { CrashRewind } from './crashRewind';
+import { RealOptions } from './realOptions';
 
 /** 一個 tick 的手動控制輸入（鍵盤 / 虛擬搖桿 / 實體搖桿 疊加後的語意軸） */
 export interface ControlFrame {
@@ -89,6 +91,13 @@ export function setSolidObstacles(list: SolidObstacle[]): void {
 
 /** 撞牆提示只在剛撞上那一下（貼著推不重複跳） */
 const wallImpact = new ImpactWatch();
+
+/** 計時開始（錄製起點）：清掉墜毀倒回的路徑與「貼著牆」狀態，伺服器重播從同樣的乾淨狀態開始 */
+export function resetCrashTracking(): void {
+  CrashRewind.reset();
+  wallImpact.reset();
+}
+bus.on('level-timing-started', resetCrashTracking);
 
 // 飛行範圍（關卡 flightBounds）：null＝不限。由 level 載入時設定，離開關卡清掉。
 let flightBounds: FlightBounds | null = null;
@@ -182,16 +191,16 @@ function touchFloor(stopAll: boolean): void {
   if (p.y < HOME_POSITION.y) {
     const wasFlying = droneState.isFlying;
     if (wasFlying && v.y < -0.08) droneState.hardLanding = true;
-    if (wasFlying) {
-      const mps = ImpactWatch.floor(-v.y);
-      if (mps !== null) bus.emit('impact', { speed: mps, surface: 'floor' });
-    }
+    const mps = wasFlying ? ImpactWatch.floor(-v.y) : null;
+    if (mps !== null) bus.emit('impact', { speed: mps, surface: 'floor' });
     p.y = HOME_POSITION.y;
     v.y = 0;
     if (stopAll) v.x = v.z = 0;
     droneState.isGrounded = true;
     droneState.isFlying = false;
     if (wasFlying) sound('bump'); // 撞地音效
+    // 真實物理摔太重：墜毀（停在原地，等一下倒回）
+    if (mps !== null) CrashRewind.onImpact(mps, 'floor');
   }
 }
 
@@ -230,6 +239,11 @@ export function realPhysicsOn(): boolean {
  */
 export function setFlightPhysics(mode: FlightPhysics): void {
   if (flags.physics === mode) return;
+  // 教真實物理的關卡：不能切回簡易（線上與重播都擋，竄改錄製切回簡易也沒用）
+  if (mode === 'arcade' && RealOptions.levelForcesPhysics()) {
+    toast('這一關要用真實物理，離開這關才能切回簡易', 'warning');
+    return;
+  }
   recordAction({ a: 'physics', physics: mode });
   flags.physics = mode;
   if (mode === 'real') RealFlight.enter();
@@ -239,6 +253,25 @@ export function setFlightPhysics(mode: FlightPhysics): void {
   }
   RealFlight.resetTrack();
   bus.emit('physics-changed', { physics: mode });
+}
+
+/**
+ * 改真實物理的細項開關（學生的設定）。錄製中記成操作，伺服器重播同一 tick 改。
+ * 關卡強制的項目照關卡（RealOptions.effective 疊上去），這裡改不動。
+ */
+export function setRealOptions(opts: RealFlightOptions): void {
+  const prev = RealOptions.user();
+  RealOptions.setUser(opts);
+  const next = RealOptions.user();
+  if (JSON.stringify(prev) === JSON.stringify(next)) return;
+  recordAction({ a: 'realOpts', realOpts: { ...next } });
+  // 定高輔助一開一關：從現在的高度接手，不會突然衝
+  if (prev.altHold !== next.altHold && droneState.isFlying && flags.physics === 'real') {
+    realFlight.holdOn = 1;
+    realFlight.holdY = droneState.position.y;
+    realFlight.iVz = 0;
+  }
+  bus.emit('real-options-changed', {});
 }
 
 /** 真實物理的操控。frame 為 null = 手動被鎖（倒數等）：手動油門不動、傾角回平 */
@@ -289,7 +322,10 @@ export function resolveObstacleCollisions(): void {
     box.bumped || (mesh?.bumped ?? false),
     Math.max(box.impact, mesh?.impact ?? 0),
   );
-  if (mps !== null && droneState.isFlying) bus.emit('impact', { speed: mps, surface: 'wall' });
+  if (mps !== null && droneState.isFlying) {
+    bus.emit('impact', { speed: mps, surface: 'wall' });
+    CrashRewind.onImpact(mps, 'wall');
+  }
   // 地板 / 天花板護欄（碰撞 QA 6e / 3d 復現）：方塊底離地 < 球半徑（或頂離天花板 < 球半徑）
   // 且高速切入時，AABB 最小穿透軸會選 y、把機身推到地板下 / 天花板上；下一 tick integrate 再 clamp
   // 回來 → 兩個 clamp 每 tick 打架：位置在 0.3↔0.4 抖、還被 integrate 誤判「落地」（isFlying 變 false）。
