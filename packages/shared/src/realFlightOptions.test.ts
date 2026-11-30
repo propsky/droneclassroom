@@ -28,3 +28,55 @@ describe('真實物理細項開關', () => {
     expect(isRealOptions(missing)).toBe(false);
   });
 });
+
+import { LevelPhysicsFields, normalizeActivityPolicy } from './realFlightOptions';
+import type { LevelDef } from './levels';
+
+describe('老師的活動物理設定', () => {
+  it('丟掉這個活動用不到的細項與「依關卡」的風；什麼都沒鎖回 null', () => {
+    expect(
+      normalizeActivityPolicy('soccer', {
+        physics: 'real',
+        options: { altHold: true, propWash: false, wind: 'strong', crash: true },
+        soccerFeel: 'pro',
+      }),
+    ).toEqual({ physics: 'real', options: { propWash: false }, soccerFeel: 'pro' });
+    expect(normalizeActivityPolicy('arena', { options: { wind: 'level' }, soccerFeel: 'pro' })).toBeNull();
+    expect(normalizeActivityPolicy('arena', { physics: 'turbo' })).toBeNull();
+    expect(normalizeActivityPolicy('arena', null)).toBeNull();
+  });
+});
+
+describe('關卡編輯器的物理欄位', () => {
+  it('表單 ↔ 關卡：學生自選不寫欄位，舊關卡讀寫後不變', () => {
+    const old: LevelDef = { id: '9-1', name: '舊關' };
+    expect(LevelPhysicsFields.write(old, LevelPhysicsFields.read(old))).toEqual(old);
+  });
+
+  it('固定的細項、風與鎖風寫進關卡；數字夾在範圍內', () => {
+    const form = {
+      ...LevelPhysicsFields.read({}),
+      physics: 'real' as const,
+      altHold: 'on' as const,
+      crash: 'off' as const,
+      windOn: true,
+      windFrom: 405,
+      windSpeed: 99,
+      windGust: 0,
+      windLock: true,
+    };
+    const lvl = LevelPhysicsFields.write<LevelDef>({ id: 'x', name: 'x' }, form);
+    expect(lvl).toEqual({
+      id: 'x',
+      name: 'x',
+      physics: 'real',
+      realOptions: { altHold: true, crash: false, wind: 'level' },
+      wind: { fromDeg: 45, speed: 8 },
+    });
+    expect(LevelPhysicsFields.read(lvl)).toMatchObject({ physics: 'real', altHold: 'on', crash: 'off', windOn: true, windLock: true, windFrom: 45 });
+    // 關掉風：wind 與鎖風一起拿掉
+    const noWind = LevelPhysicsFields.write(lvl, { ...LevelPhysicsFields.read(lvl), windOn: false });
+    expect(noWind.wind).toBeUndefined();
+    expect(noWind.realOptions).toEqual({ altHold: true, crash: false });
+  });
+});

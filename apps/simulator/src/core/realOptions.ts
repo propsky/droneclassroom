@@ -5,6 +5,11 @@
 import {
   DEFAULT_REAL_OPTIONS,
   PRACTICE_WIND,
+  normalizeActivityPolicy,
+  type ActivityKind,
+  type ActivityPhysicsPolicy,
+  type FlightPhysics,
+  type SoccerFeelChoice,
   detCos,
   detSin,
   mergeRealOptions,
@@ -22,6 +27,8 @@ let user: RealFlightOptions = { ...DEFAULT_REAL_OPTIONS };
 let forced: Partial<RealFlightOptions> | null = null;
 let levelWind: WindDef | null = null;
 let levelForcesPhysics = false;
+/** 老師替活動設定的物理（伺服器補送；null = 學生自選） */
+const activity: Record<ActivityKind, ActivityPhysicsPolicy | null> = { arena: null, soccer: null };
 
 export class RealOptions {
   /** 學生自己的設定（錄製、切換記這一份） */
@@ -45,8 +52,39 @@ export class RealOptions {
     return levelForcesPhysics && RealOptions.inLevel();
   }
 
-  /** 關卡強制了哪些細項（設定面板鎖住用） */
+  /** 老師設定活動物理（ws 收到 activity_physics；格式不對當成學生自選） */
+  static setActivityPolicy(kind: ActivityKind, policy: unknown): void {
+    activity[kind] = normalizeActivityPolicy(kind, policy);
+  }
+
+  static activityPolicy(kind: ActivityKind): ActivityPhysicsPolicy | null {
+    return activity[kind];
+  }
+
+  /** 現在在哪個活動（不在活動 = null） */
+  static activityKind(): ActivityKind | null {
+    const s = GameSession.active;
+    if (s === 'arena') return 'arena';
+    if (s === 'soccer-practice' || s === 'soccer-match') return 'soccer';
+    return null;
+  }
+
+  /** 現在一定要用哪一種物理（關卡或老師鎖的）；null = 學生自選 */
+  static forcedPhysics(): FlightPhysics | null {
+    const kind = RealOptions.activityKind();
+    if (kind) return activity[kind]?.physics ?? null;
+    return RealOptions.levelForcesPhysics() ? 'real' : null;
+  }
+
+  /** 老師鎖的足球手感（不在足球、或沒鎖 = null） */
+  static forcedSoccerFeel(): SoccerFeelChoice | null {
+    return RealOptions.activityKind() === 'soccer' ? activity.soccer?.soccerFeel ?? null : null;
+  }
+
+  /** 關卡或老師強制了哪些細項（設定面板鎖住用） */
   static forcedKeys(): (keyof RealFlightOptions)[] {
+    const kind = RealOptions.activityKind();
+    if (kind) return Object.keys(activity[kind]?.options ?? {}) as (keyof RealFlightOptions)[];
     if (!forced || !RealOptions.inLevel()) return [];
     return Object.keys(forced) as (keyof RealFlightOptions)[];
   }
@@ -65,10 +103,13 @@ export class RealOptions {
   static effective(): RealFlightOptions {
     const s = GameSession.active;
     if (s === 'soccer-practice' || s === 'soccer-match') {
-      // 足球：定高看手感檔，室內沒風，墜機有自己的規則
-      return { ...user, altHold: false, wind: 'off', crash: false };
+      // 足球：定高看手感檔，室內沒風，墜機有自己的規則；老師可鎖地面效應、槳流
+      return { ...mergeRealOptions(user, activity.soccer?.options), altHold: false, wind: 'off', crash: false };
     }
-    if (s === 'arena') return { ...user, crash: false, wind: user.wind === 'level' ? 'off' : user.wind };
+    if (s === 'arena') {
+      const o = mergeRealOptions(user, activity.arena?.options);
+      return { ...o, crash: false, wind: o.wind === 'level' ? 'off' : o.wind };
+    }
     return mergeRealOptions(user, forced);
   }
 

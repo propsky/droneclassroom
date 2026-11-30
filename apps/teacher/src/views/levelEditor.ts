@@ -1,6 +1,7 @@
 // 自訂關卡編輯器 — 預設 2.5D 斜視、格線吸附、物件選取與座標面板、範本庫。
 // 滾輪只縮放地圖畫布（#le-canvas），不攔截側欄或頁面其他區域。
 import type { LevelDef, TeacherLevelKitBrief, TeacherLevelBrief } from '@creafly/shared';
+import { LevelPhysicsFields, WIND_GUST_MAX, WIND_SPEED_MAX, type LevelPhysicsForm, type TriState } from '@creafly/shared';
 import {
   balloonDiameter,
   EDITOR_HALF,
@@ -253,6 +254,77 @@ export function openLevelEditor(
             </div>
             <p class="note lvl-kit-hint">地圖上的紅框就是邊界，學生飛到框邊會停住；起飛墊一定在框內。</p>
             <p class="note lvl-bounds-warn" id="le-bounds-warn" hidden></p>
+          </section>
+
+          <section class="lvl-floor lvl-physics" id="le-physics">
+            <h3 class="lvl-kit-title">飛行物理</h3>
+            <div class="field">
+              <label class="field-label" for="le-phys-mode">物理</label>
+              <select id="le-phys-mode">
+                <option value="free">學生自選（簡易或真實）</option>
+                <option value="real">一定用真實物理（學生不能切回簡易）</option>
+              </select>
+            </div>
+            <div class="ctl-grid">
+              <div class="field">
+                <label class="field-label" for="le-phys-altHold" title="油門桿＝升降速度，放開守住高度（像空拍機）">定高輔助</label>
+                <select id="le-phys-altHold" data-le-phys="altHold">
+                  <option value="free">學生自選</option>
+                  <option value="on">固定開</option>
+                  <option value="off">固定關</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="le-phys-groundEffect" title="貼近地面推力變大">地面效應</label>
+                <select id="le-phys-groundEffect" data-le-phys="groundEffect">
+                  <option value="free">學生自選</option>
+                  <option value="on">固定開</option>
+                  <option value="off">固定關</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="le-phys-propWash" title="往下掉太快再補油門，推力變小、機身會抖">槳流</label>
+                <select id="le-phys-propWash" data-le-phys="propWash">
+                  <option value="free">學生自選</option>
+                  <option value="on">固定開</option>
+                  <option value="off">固定關</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="le-phys-crash" title="撞牆 > 4 m/s、摔地 > 5 m/s 墜毀，1.5 秒後倒回 5 秒前">撞太快會墜毀</label>
+                <select id="le-phys-crash" data-le-phys="crash">
+                  <option value="free">學生自選</option>
+                  <option value="on">固定開</option>
+                  <option value="off">固定關</option>
+                </select>
+              </div>
+            </div>
+            <label class="check-row"><input type="checkbox" id="le-wind">這關有風</label>
+            <div class="ctl-grid" id="le-wind-fields" hidden>
+              <div class="field">
+                <label class="field-label" for="le-wind-from">風從哪邊吹來</label>
+                <select id="le-wind-from">
+                  <option value="0">正前方</option>
+                  <option value="45">右前方</option>
+                  <option value="90">右邊</option>
+                  <option value="135">右後方</option>
+                  <option value="180">正後方</option>
+                  <option value="225">左後方</option>
+                  <option value="270">左邊</option>
+                  <option value="315">左前方</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="le-wind-speed">風速（m/s）</label>
+                <input id="le-wind-speed" type="number" min="0.5" max="${WIND_SPEED_MAX}" step="0.5" class="mono">
+              </div>
+              <div class="field">
+                <label class="field-label" for="le-wind-gust">陣風（± m/s）</label>
+                <input id="le-wind-gust" type="number" min="0" max="${WIND_GUST_MAX}" step="0.5" class="mono">
+              </div>
+            </div>
+            <label class="check-row" id="le-wind-lock-row" hidden><input type="checkbox" id="le-wind-lock">鎖住風（學生不能把風關掉）</label>
+            <p class="note lvl-kit-hint">「固定」的項目學生改不了（設定面板標「鎖」）。細項和風只在學生用真實物理時生效；要全班都感受得到，物理請選「一定用真實物理」。方向以起飛時機頭朝前為準。</p>
           </section>
 
           <div class="lvl-editor-toolbar" id="le-toolbar">
@@ -1136,6 +1208,39 @@ export function openLevelEditor(
     q<HTMLInputElement>('#le-ring-order').checked = level.ringOrder === 'sequential';
     q<HTMLInputElement>('#le-freeplay').checked = !!level.freeplay;
     q<HTMLInputElement>('#le-draw').checked = !!level.draw;
+    syncPhysicsForm();
+  };
+
+  // ---- 飛行物理（physics / realOptions / wind）----
+  const PHYS_KEYS = ['altHold', 'groundEffect', 'propWash', 'crash'] as const;
+  const syncPhysicsForm = (): void => {
+    const f = LevelPhysicsFields.read(level);
+    q<HTMLSelectElement>('#le-phys-mode').value = f.physics;
+    for (const key of PHYS_KEYS) q<HTMLSelectElement>(`#le-phys-${key}`).value = f[key];
+    q<HTMLInputElement>('#le-wind').checked = f.windOn;
+    q<HTMLSelectElement>('#le-wind-from').value = String(Math.round(f.windFrom / 45) * 45 % 360);
+    q<HTMLInputElement>('#le-wind-speed').value = String(f.windSpeed);
+    q<HTMLInputElement>('#le-wind-gust').value = String(f.windGust);
+    q<HTMLInputElement>('#le-wind-lock').checked = f.windLock;
+    q<HTMLElement>('#le-wind-fields').hidden = !f.windOn;
+    q<HTMLElement>('#le-wind-lock-row').hidden = !f.windOn;
+  };
+  const applyPhysicsForm = (): void => {
+    const form: LevelPhysicsForm = {
+      physics: q<HTMLSelectElement>('#le-phys-mode').value === 'real' ? 'real' : 'free',
+      altHold: q<HTMLSelectElement>('#le-phys-altHold').value as TriState,
+      groundEffect: q<HTMLSelectElement>('#le-phys-groundEffect').value as TriState,
+      propWash: q<HTMLSelectElement>('#le-phys-propWash').value as TriState,
+      crash: q<HTMLSelectElement>('#le-phys-crash').value as TriState,
+      windOn: q<HTMLInputElement>('#le-wind').checked,
+      windFrom: Number(q<HTMLSelectElement>('#le-wind-from').value),
+      windSpeed: Number(q<HTMLInputElement>('#le-wind-speed').value),
+      windGust: Number(q<HTMLInputElement>('#le-wind-gust').value),
+      windLock: q<HTMLInputElement>('#le-wind-lock').checked,
+    };
+    level = LevelPhysicsFields.write(level, form);
+    syncPhysicsForm(); // 夾過範圍的數字寫回欄位
+    scheduleSave();
   };
 
   const syncLevelFromForm = (): void => {
@@ -1787,6 +1892,9 @@ export function openLevelEditor(
   q<HTMLInputElement>('#le-return').addEventListener('change', syncRouteOption);
   q<HTMLInputElement>('#le-ring-order').addEventListener('change', syncRouteOption);
   q<HTMLInputElement>('#le-freeplay').addEventListener('change', scheduleSave);
+  for (const sel of ['#le-phys-mode', '#le-phys-altHold', '#le-phys-groundEffect', '#le-phys-propWash', '#le-phys-crash', '#le-wind', '#le-wind-from', '#le-wind-speed', '#le-wind-gust', '#le-wind-lock']) {
+    q<HTMLElement>(sel).addEventListener('change', applyPhysicsForm);
+  }
   q<HTMLInputElement>('#le-draw').addEventListener('change', scheduleSave);
 
   const applySnippet = (snippet: LevelKitSnippet): void => {

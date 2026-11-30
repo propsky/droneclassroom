@@ -3,7 +3,8 @@
 // 房間：register 帶 roomCode/roomPassword（缺省 = 預設房），room_joined / room_rejected / room_closed
 // 只轉成 bus 事件給 ui/overlays.ts 的登入 modal 與 header 房間標籤處理。
 import type { RegisterMsg, RoomInfo, ServerToClient, StudentToServer } from '@creafly/shared';
-import { ClassLevelSend, WS_CLOSE_KICKED, WS_CLOSE_REPLACED } from '@creafly/shared';
+import { ClassLevelSend, WS_CLOSE_KICKED, WS_CLOSE_REPLACED, describeActivityPolicy } from '@creafly/shared';
+import { RealOptions } from '../core/realOptions';
 import { bus, toast } from '../core/events';
 import { wsUrl } from './backend';
 import { applyEntitlement, grantOfflineGrace, clearEntitlement, isOnlineOnlyMode } from './entitlement';
@@ -355,6 +356,19 @@ function handleMessage(msg: ServerToClient): void {
       bus.emit('level-lock', { locked: msg.locked });
       toast(msg.locked ? '🔒 老師已鎖定關卡選擇' : '🔓 老師已解除關卡鎖定', 'warning');
       break;
+    case 'activity_physics': {
+      // 老師設定大亂鬥／足球的物理（寫了的鎖住）；人在那個活動裡就立刻套用
+      const before = JSON.stringify(RealOptions.activityPolicy(msg.activity));
+      RealOptions.setActivityPolicy(msg.activity, msg.policy);
+      const now = RealOptions.activityPolicy(msg.activity);
+      bus.emit('activity-physics-changed', { activity: msg.activity });
+      bus.emit('real-options-changed', {});
+      if (JSON.stringify(now) !== before && RealOptions.activityKind() === msg.activity) {
+        const name = msg.activity === 'arena' ? '大亂鬥' : '足球';
+        toast(`老師設定${name}物理：${describeActivityPolicy(msg.activity, now)}`, 'warning');
+      }
+      break;
+    }
     case 'set_mode':
       setMode(msg.mode === 'program' ? 'program' : 'manual');
       toast(msg.mode === 'program' ? '🧩 老師切到：程式模式' : '🕹 老師切到：手動模式', 'success');

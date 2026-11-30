@@ -4122,6 +4122,14 @@ body.physics-real .real-opts {
   opacity: 0.7;
   cursor: not-allowed;
 }
+#header .settings-panel .real-opt.is-na:disabled::before {
+  content: '不適用';
+}
+#header .settings-panel #physics-btn:disabled > span:not(.btn-ic)::after {
+  content: '（已鎖定）';
+  color: var(--warn);
+  font-weight: 600;
+}
 
 /* 真實物理儀表：風 */
 .physics-wind .value {

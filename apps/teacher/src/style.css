@@ -1967,3 +1967,14 @@ select optgroup { color: var(--text-1); background: var(--bg-1); }
     transition: none !important;
   }
 }
+
+/* 活動飛行物理卡：有鎖住的項目時，卡頭狀態轉黃 */
+.hint.is-locked { color: var(--warn); font-weight: 600; }
+.lvl-physics .ctl-grid,
+#arena-physics-card .ctl-grid,
+#soccer-physics-card .ctl-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.lvl-physics select:disabled,
+#arena-physics-card select:disabled,
+#soccer-physics-card select:disabled { opacity: 0.5; }

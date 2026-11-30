@@ -85,7 +85,12 @@ export type TeacherBroadcastPayload =
   | { type: 'race_start'; levelId: string }
   | { type: 'show_message'; text: string }
   /** 鎖定關卡選擇：學生端關卡選單停用，只能由老師廣播切關（伺服器記住狀態，遲到者補送） */
-  | { type: 'lock_level'; locked: boolean };
+  | { type: 'lock_level'; locked: boolean }
+  /**
+   * 活動（大亂鬥／足球）的物理：寫了的項目鎖住、學生改不了；policy null = 學生自選。
+   * 伺服器記在房間，遲到者與重新連上的老師都會補送。
+   */
+  | { type: 'activity_physics'; activity: import('./realFlightOptions').ActivityKind; policy: import('./realFlightOptions').ActivityPhysicsPolicy | null };
 
 export interface TeacherBroadcastMsg {
   type: 'broadcast';

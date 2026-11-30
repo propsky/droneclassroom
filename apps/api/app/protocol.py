@@ -5,6 +5,7 @@
 欄位型別不符（如 name 不是字串）→ ValidationError → 呼叫端整則丟棄。
 """
 
+import json
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -259,13 +260,48 @@ class LockLevelPayload(_StrictModel):
     locked: bool
 
 
+class RealOptionsLock(_StrictModel):
+    """老師鎖住的真實物理細項（寫了才鎖；活動用不到的項目由學生端忽略）。"""
+
+    altHold: bool | None = None
+    groundEffect: bool | None = None
+    propWash: bool | None = None
+    crash: bool | None = None
+    wind: Literal["off", "light", "strong"] | None = None
+
+
+class ActivityPhysicsPolicy(_StrictModel):
+    """活動的物理：寫了的欄位鎖住，沒寫 = 學生自選。"""
+
+    physics: Literal["arcade", "real"] | None = None
+    options: RealOptionsLock | None = None
+    soccerFeel: Literal["beginner", "sim", "pro", "angle"] | None = None
+
+
+class ActivityPhysicsPayload(_StrictModel):
+    """老師設定大亂鬥／足球的物理（伺服器記在房間，遲到者與老師重連補送）。"""
+
+    type: Literal["activity_physics"]
+    activity: Literal["arena", "soccer"]
+    policy: ActivityPhysicsPolicy | None = None
+
+    def wire(self) -> str:
+        """送出去的 JSON：不帶 None 欄位（學生端用「有沒有寫」判斷鎖不鎖）。"""
+        if self.policy is None:
+            return json.dumps(
+                {"type": "activity_physics", "activity": self.activity, "policy": None}
+            )
+        return self.model_dump_json(exclude_none=True)
+
+
 TeacherBroadcastPayload = Annotated[
     LoadLevelPayload
     | SetModePayload
     | ResetAllPayload
     | RaceStartPayload
     | ShowMessagePayload
-    | LockLevelPayload,
+    | LockLevelPayload
+    | ActivityPhysicsPayload,
     Field(discriminator="type"),
 ]
 

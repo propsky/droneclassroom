@@ -45,6 +45,8 @@ export interface TeacherWsHandlers {
   onSoccer(msg: TeacherSoccerMsg): void;
   /** 關卡鎖定狀態（連上時伺服器補送 + 廣播後回送 → 開關 UI 以伺服器為準） */
   onLock(locked: boolean): void;
+  /** 活動物理（老師設定的大亂鬥／足球物理；連上時補送 + 廣播後回送） */
+  onActivityPhysics?(activity: import('@creafly/shared').ActivityKind, policy: import('@creafly/shared').ActivityPhysicsPolicy | null): void;
   /** 教師派送名單（足球／大亂鬥各一則） */
   onDispatch(msg: DispatchStateMsg): void;
   /** 房間列表 + 目前選定房間（建立/關閉/設定/人數變動/切房時伺服器推送）；
@@ -228,6 +230,9 @@ export class TeacherWs {
         break;
       case 'lock_level':
         this.handlers.onLock(msg.locked);
+        break;
+      case 'activity_physics':
+        this.handlers.onActivityPhysics?.(msg.activity, msg.policy);
         break;
       case 'dispatch_state':
         this.handlers.onDispatch(msg);

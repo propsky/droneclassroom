@@ -71,6 +71,8 @@ export interface CoreEventMap {
   'crash': { speed: number; surface: import('./impact').ImpactSurface; freezeSec: number; backSec: number };
   /** 墜毀後倒回（seconds：實際倒回幾秒；0 = 沒有記錄，回到起飛墊） */
   'rewind': { seconds: number };
+  /** 老師改了活動（大亂鬥／足球）的物理設定 */
+  'activity-physics-changed': { activity: import('@creafly/shared').ActivityKind };
   /** 真實物理細項開關改了（含關卡強制的變動） */
   'real-options-changed': Record<string, never>;
   /** 簡易物理 ↔ 真實物理切換（core/physics.ts setFlightPhysics） */

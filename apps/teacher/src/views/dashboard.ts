@@ -27,7 +27,7 @@ import type {
 import { ArenaRanking, ClassLevelSend, SoccerPenaltyLabel } from '@creafly/shared';
 import { ArenaResultsPanel } from './arenaResultsPanel';
 import { DispatchCard } from './dispatchCard';
-import type { DispatchStateMsg } from '@creafly/shared';
+import type { ActivityKind, ActivityPhysicsPolicy, DispatchStateMsg } from '@creafly/shared';
 import { SoccerFieldChoice } from './soccerFieldChoice';
 import { SoccerResultsPanel } from './soccerResultsPanel';
 import { SoccerRulesetForm } from './soccerRuleset';
@@ -36,6 +36,7 @@ import type { TeacherArenaMsg, TeacherSoccerMsg } from '../ws';
 import { fetchTeamCurriculum } from '../api';
 import { clearEditorRoute, parseEditorRoute } from '../editorRoute';
 import { ICONS } from '../icons';
+import { ActivityPhysicsCard } from './activityPhysicsCard';
 import { toast } from '../toast';
 import { copyText } from '../clipboard';
 import { saveResume, type ResumeState } from '../resume';
@@ -56,6 +57,8 @@ export interface DashboardView {
   onSoccerMsg(msg: TeacherSoccerMsg): void;
   /** 關卡鎖定狀態（伺服器回送為準）→ 鎖定按鈕 UI */
   setLevelLock(locked: boolean): void;
+  /** 活動物理（伺服器回送）→ 大亂鬥／足球分頁的飛行物理卡 */
+  setActivityPhysics(activity: ActivityKind, policy: ActivityPhysicsPolicy | null): void;
   /** 教師派送名單（伺服器記憶體；重連也靠這則補畫面） */
   onDispatch(msg: DispatchStateMsg): void;
   /** 房間列表 + 選定房 + 班級清單（伺服器 room_list）→ 班級列 / 名冊卡頭 / 連線位址；teams 缺省 = 舊伺服器（退回房間列） */
@@ -390,6 +393,8 @@ export function renderDashboard(root: HTMLElement, opts: DashboardOptions): Dash
             </div>
           </div>
 
+          ${ActivityPhysicsCard.html('arena')}
+
           <div class="card table-card">
             <div class="card-head"><h2 class="card-title">即時排行</h2></div>
             <table>
@@ -455,6 +460,7 @@ export function renderDashboard(root: HTMLElement, opts: DashboardOptions): Dash
               <button class="btn btn-primary" id="btn-soccer-start">${ICONS.play}開始足球賽</button>
             </div>
           </div>
+          ${ActivityPhysicsCard.html('soccer')}
         </section>
       </main>
     </div>
@@ -607,6 +613,10 @@ export function renderDashboard(root: HTMLElement, opts: DashboardOptions): Dash
       next ? '已鎖定關卡（學生無法自行切換）' : '已解除關卡鎖定',
     );
   });
+
+  // 活動的飛行物理（大亂鬥／足球）：表單以伺服器回送為準
+  ActivityPhysicsCard.bind(root, 'arena', send);
+  ActivityPhysicsCard.bind(root, 'soccer', send);
 
   on('btn-load-level', () => {
     const levelId = levelSelect.value;
@@ -1225,6 +1235,9 @@ export function renderDashboard(root: HTMLElement, opts: DashboardOptions): Dash
     renderSoccerRoster([]);
     renderSoccerScore();
     dispatchUi.reset();
+    // 新的房會補送它自己的活動物理；沒有就是學生自選
+    ActivityPhysicsCard.paint(root, 'arena', null);
+    ActivityPhysicsCard.paint(root, 'soccer', null);
   };
 
   // 班級列：點開著的 chip 切房（樂觀高亮；伺服器 room_list 回來為準）；點沒開的班級 → room_open_team（伺服器開房後回 room_list，新房已 selected）
@@ -1558,6 +1571,9 @@ export function renderDashboard(root: HTMLElement, opts: DashboardOptions): Dash
     setLevelLock(locked: boolean): void {
       levelLocked = locked;
       drawLockBtn();
+    },
+    setActivityPhysics(activity: ActivityKind, policy: ActivityPhysicsPolicy | null): void {
+      ActivityPhysicsCard.paint(root, activity, policy);
     },
     setRooms(list: RoomInfo[], selected: string | null, teamList?: TeamInfo[]): void {
       rooms = list;

@@ -4,6 +4,7 @@
 import {
   getSoccerFeel,
   setSoccerFeel,
+  soccerFeelLocked,
   soccerSpeedScale,
   SOCCER_FEELS,
   type SoccerFeelId,
@@ -139,8 +140,10 @@ export function showSoccerFeel(on: boolean): void {
     feelWired = true;
     bus.on('physics-changed', paintFeel);
     bus.on('soccer-field-changed', paintFeel);
+    bus.on('activity-physics-changed', paintFeel);
     bar.querySelectorAll<HTMLButtonElement>('[data-feel]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (soccerFeelLocked()) return;
         const id = btn.dataset['feel'];
         if (id === 'beginner' || id === 'sim' || id === 'pro' || id === 'angle') setSoccerFeel(id);
         paintFeel();
@@ -152,11 +155,15 @@ export function showSoccerFeel(on: boolean): void {
 
 function paintFeel(): void {
   const current = getSoccerFeel();
+  const locked = soccerFeelLocked();
   document.querySelectorAll<HTMLButtonElement>('#soccer-feel [data-feel]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset['feel'] === current);
+    btn.disabled = locked && btn.dataset['feel'] !== current;
   });
   const note = $('soccer-feel-note');
-  if (note) note.textContent = soccerFeelNote(current, flags.physics, soccerSpeedScale());
+  if (note) {
+    note.textContent = (locked ? '老師已固定手感・' : '') + soccerFeelNote(current, flags.physics, soccerSpeedScale());
+  }
 }
 
 const mps = (v: number): string => `${v.toFixed(1)} m/s`;

@@ -235,6 +235,10 @@ export function propsPanelHtml(): string {
                     <div class="field"><label class="field-label" for="le-zone-miny">minY</label><input id="le-zone-miny" type="number" step="0.5" min="0" class="mono"></div>
                     <div class="field"><label class="field-label" for="le-zone-maxy">maxY</label><input id="le-zone-maxy" type="number" step="0.5" min="0" class="mono"></div>
                   </div>
+                  <div class="lvl-props-grid" id="le-zone-hold">
+                    <div class="field"><label class="field-label" for="le-zone-hold-sec" title="要連續待在裡面這麼多秒才算（懸停、停住）">停留秒數</label><input id="le-zone-hold-sec" type="number" step="0.5" min="0" max="30" class="mono" placeholder="碰到就算"></div>
+                    <div class="field"><label class="field-label" for="le-zone-max-speed" title="待在裡面時速度不能超過這個，要學生「停住」">速度上限 m/s</label><input id="le-zone-max-speed" type="number" step="0.1" min="0" max="10" class="mono" placeholder="不限"></div>
+                  </div>
                   <div class="lvl-props-grid" id="le-zone-heading" hidden>
                     <div class="field"><label class="field-label" for="le-zone-yaw">目標角（度）</label><input id="le-zone-yaw" type="number" step="15" class="mono"></div>
                     <div class="field"><label class="field-label" for="le-zone-tol">容差（度）</label><input id="le-zone-tol" type="number" step="1" min="0" class="mono"></div>
@@ -393,6 +397,9 @@ export function createPropsController(host: PropsHost): PropsController {
       q<HTMLElement>(root, '#le-zone-position').hidden = ztype !== 'position';
       q<HTMLElement>(root, '#le-zone-altitude').hidden = ztype !== 'altitude';
       q<HTMLElement>(root, '#le-zone-heading').hidden = ztype !== 'heading';
+      q<HTMLElement>(root, '#le-zone-hold').hidden = ztype === 'heading';
+      q<HTMLInputElement>(root, '#le-zone-hold-sec').value = z.holdSec != null ? String(z.holdSec) : '';
+      q<HTMLInputElement>(root, '#le-zone-max-speed').value = z.maxSpeed != null ? String(z.maxSpeed) : '';
       q<HTMLElement>(root, '#le-zone-marker-wrap').hidden = ztype !== 'position';
       if (ztype === 'position') {
         const pz = z as PositionZone;
@@ -564,6 +571,18 @@ export function createPropsController(host: PropsHost): PropsController {
           maxY: ZoneEdit.readBound(maxYRaw),
         };
       }
+      // 停留秒數、速度上限（高度與位置任務；轉角本身就要停住）
+      if (next.type !== 'heading') {
+        const num = (sel: string, max: number): number | undefined => {
+          const raw = q<HTMLInputElement>(root, sel).value.trim();
+          const v = Number(raw);
+          return raw === '' || !(v > 0) ? undefined : Math.min(max, Math.round(v * 10) / 10);
+        };
+        const holdSec = num('#le-zone-hold-sec', 30);
+        const maxSpeed = num('#le-zone-max-speed', 10);
+        if (holdSec !== undefined) next.holdSec = holdSec;
+        if (maxSpeed !== undefined) next.maxSpeed = maxSpeed;
+      }
       zones[selection.index] = next;
       host.setLevel({ ...level, passZones: zones });
     }
@@ -577,7 +596,7 @@ export function createPropsController(host: PropsHost): PropsController {
       '#le-face-yaw', '#le-face-tol', '#le-ring-yaw', '#le-ring-diam', '#le-ring-thick', '#le-ring-spin', '#le-ring-bob',
       '#le-balloon-diam', '#le-color', '#le-color-hex',
       '#le-zone-minx', '#le-zone-maxx', '#le-zone-minz', '#le-zone-maxz',
-      '#le-zone-pos-miny', '#le-zone-pos-maxy',
+      '#le-zone-pos-miny', '#le-zone-pos-maxy', '#le-zone-hold-sec', '#le-zone-max-speed',
       '#le-zone-miny', '#le-zone-maxy', '#le-zone-yaw', '#le-zone-tol', '#le-zone-yaw-mode',
       '#le-zone-marker', '#le-zone-trigger',
       '#le-phys-collidable', '#le-phys-mass', '#le-phys-restitution', '#le-phys-friction', '#le-phys-gravity',

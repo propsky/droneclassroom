@@ -7,6 +7,7 @@
 import type { ControlFrame } from '../core/physics';
 import { droneState, DRAG, MANUAL_LIFT, THRUST, TICK_HZ } from '../core/droneState';
 import { RealFlight, type RealFlightTuning } from '../core/realFlight';
+import { RealOptions } from '../core/realOptions';
 import { F9A_B } from './constants';
 import { activeSoccerField } from './field';
 
@@ -94,8 +95,14 @@ let feel: SoccerFeelId = 'sim';
 let pitch = 0;
 let roll = 0;
 
+/** 現在的手感：老師鎖了就照老師的，不然是學生選的 */
 export function getSoccerFeel(): SoccerFeelId {
-  return feel;
+  return RealOptions.forcedSoccerFeel() ?? feel;
+}
+
+/** 老師鎖了手感（手感列的按鈕停用） */
+export function soccerFeelLocked(): boolean {
+  return RealOptions.forcedSoccerFeel() !== null;
 }
 
 export function setSoccerFeel(id: SoccerFeelId): void {
@@ -136,7 +143,7 @@ const LOCKED_FRAME: ControlFrame = {
  * 真實物理的足球參數：傾角、反應照這一檔；阻力讓「懸停油門＋滿舵傾角」的極速 = 這一檔的極速。
  * 極速時一半是一次阻力、一半是二次阻力：低速時鬆桿會滑一段（時間常數約 1 秒），不像簡易物理馬上停。
  */
-export function soccerRealTuning(id: SoccerFeelId = feel, scale: number = soccerSpeedScale()): RealFlightTuning {
+export function soccerRealTuning(id: SoccerFeelId = getSoccerFeel(), scale: number = soccerSpeedScale()): RealFlightTuning {
   const p = SOCCER_FEELS[id];
   const maxTilt = (p.maxTiltDeg * Math.PI) / 180;
   const v = p.topSpeed * scale;
@@ -170,7 +177,7 @@ export function applySoccerFeel(
     if (opts.enabled && opts.locked) return { ...LOCKED_FRAME };
     return frame;
   }
-  const profile = SOCCER_FEELS[feel];
+  const profile = SOCCER_FEELS[getSoccerFeel()];
   const max = (profile.maxTiltDeg * Math.PI) / 180;
   const stickOn = !opts.locked && Math.hypot(frame.forward, frame.right) > 0.05;
   const targetPitch = opts.locked ? 0 : clampStick(frame.forward) * max;

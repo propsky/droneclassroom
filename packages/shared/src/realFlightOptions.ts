@@ -66,3 +66,154 @@ export function mergeRealOptions(user: RealFlightOptions, forced?: Partial<RealF
   const f = normalizeRealOptions({ ...user, ...forced });
   return f;
 }
+
+// =============================================================================
+// 老師設定：活動（大亂鬥、足球）的物理，以及關卡編輯器的物理欄位
+// =============================================================================
+
+export type ActivityKind = 'arena' | 'soccer';
+export type SoccerFeelChoice = 'beginner' | 'sim' | 'pro' | 'angle';
+
+/**
+ * 老師替某個活動設定的物理（伺服器記在房間，遲到的學生連上時補送）。
+ * 寫了的欄位就鎖住、學生改不了；沒寫 = 學生自選。全部沒寫 = 不管（等於 null）。
+ */
+export interface ActivityPhysicsPolicy {
+  /** 固定用哪一種物理 */
+  physics?: 'arcade' | 'real';
+  /** 真實物理細項（只在真實物理生效）。大亂鬥沒有墜毀；足球只看地面效應、槳流 */
+  options?: Partial<RealFlightOptions>;
+  /** 足球手感（新手／模擬／專業／無定高） */
+  soccerFeel?: SoccerFeelChoice;
+}
+
+const FEELS: ReadonlySet<string> = new Set(['beginner', 'sim', 'pro', 'angle']);
+
+/** 每個活動有意義的細項（其他的寫了也不生效，存之前就丟掉） */
+export const ACTIVITY_OPTION_KEYS: Readonly<Record<ActivityKind, readonly (keyof RealFlightOptions)[]>> = Object.freeze({
+  arena: ['altHold', 'groundEffect', 'propWash', 'wind'],
+  soccer: ['groundEffect', 'propWash'],
+});
+
+/** 驗證、丟掉不認得的值與這個活動用不到的細項；什麼都沒鎖回 null */
+export function normalizeActivityPolicy(kind: ActivityKind, v: unknown): ActivityPhysicsPolicy | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const o = v as Record<string, unknown>;
+  const out: ActivityPhysicsPolicy = {};
+  if (o.physics === 'arcade' || o.physics === 'real') out.physics = o.physics;
+  if (typeof o.options === 'object' && o.options !== null) {
+    const src = o.options as Record<string, unknown>;
+    const opts: Partial<RealFlightOptions> = {};
+    for (const key of ACTIVITY_OPTION_KEYS[kind]) {
+      const val = src[key];
+      if (key === 'wind') {
+        // 活動沒有「依關卡」的風
+        if (val === 'off' || val === 'light' || val === 'strong') opts.wind = val;
+      } else if (typeof val === 'boolean') {
+        (opts as Record<string, boolean>)[key] = val;
+      }
+    }
+    if (Object.keys(opts).length > 0) out.options = opts;
+  }
+  if (kind === 'soccer' && typeof o.soccerFeel === 'string' && FEELS.has(o.soccerFeel)) {
+    out.soccerFeel = o.soccerFeel as SoccerFeelChoice;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** 給老師與學生看的一行摘要 */
+export function describeActivityPolicy(kind: ActivityKind, p: ActivityPhysicsPolicy | null): string {
+  if (!p) return '學生自選';
+  const parts: string[] = [];
+  if (p.physics) parts.push(p.physics === 'real' ? '真實物理' : '簡易物理');
+  const o = p.options ?? {};
+  const onOff = (v: boolean | undefined, name: string): void => {
+    if (v !== undefined) parts.push(`${name}${v ? '開' : '關'}`);
+  };
+  onOff(o.altHold, '定高輔助');
+  onOff(o.groundEffect, '地面效應');
+  onOff(o.propWash, '槳流');
+  if (o.wind) parts.push(`風${({ off: '關', light: '微風', strong: '強風', level: '依關卡' } as const)[o.wind]}`);
+  if (kind === 'soccer' && p.soccerFeel) {
+    parts.push(`手感${({ beginner: '新手', sim: '模擬', pro: '專業', angle: '無定高' } as const)[p.soccerFeel]}`);
+  }
+  return parts.length ? `鎖定：${parts.join('、')}` : '學生自選';
+}
+
+/** 關卡編輯器的物理表單（三態：學生自選／開／關） */
+export type TriState = 'free' | 'on' | 'off';
+
+export interface LevelPhysicsForm {
+  /** free = 學生自選；real = 這關一定用真實物理 */
+  physics: 'free' | 'real';
+  altHold: TriState;
+  groundEffect: TriState;
+  propWash: TriState;
+  crash: TriState;
+  /** 這關有風 */
+  windOn: boolean;
+  /** 風從哪邊吹來（度，0 = 正前方，順時針） */
+  windFrom: number;
+  windSpeed: number;
+  windGust: number;
+  /** 風鎖住：學生不能把風關掉 */
+  windLock: boolean;
+}
+
+export const WIND_SPEED_MAX = 8;
+export const WIND_GUST_MAX = 4;
+
+const TRI_KEYS = ['altHold', 'groundEffect', 'propWash', 'crash'] as const;
+
+const clampNum = (v: number, lo: number, hi: number, fallback: number): number =>
+  Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+
+export class LevelPhysicsFields {
+  /** 關卡 → 表單 */
+  static read(level: {
+    physics?: 'real';
+    realOptions?: Partial<RealFlightOptions>;
+    wind?: WindDef;
+  }): LevelPhysicsForm {
+    const o = level.realOptions ?? {};
+    const tri = (v: boolean | undefined): TriState => (v === undefined ? 'free' : v ? 'on' : 'off');
+    return {
+      physics: level.physics === 'real' ? 'real' : 'free',
+      altHold: tri(o.altHold),
+      groundEffect: tri(o.groundEffect),
+      propWash: tri(o.propWash),
+      crash: tri(o.crash),
+      windOn: !!level.wind && level.wind.speed > 0,
+      windFrom: level.wind?.fromDeg ?? 90,
+      windSpeed: level.wind?.speed ?? 3,
+      windGust: level.wind?.gust ?? 1,
+      windLock: o.wind === 'level',
+    };
+  }
+
+  /** 表單 → 關卡欄位（沒設的欄位刪掉，舊關卡保持原樣） */
+  static write<T extends { physics?: 'real'; realOptions?: Partial<RealFlightOptions>; wind?: WindDef }>(
+    level: T,
+    form: LevelPhysicsForm,
+  ): T {
+    const next = { ...level };
+    if (form.physics === 'real') next.physics = 'real';
+    else delete next.physics;
+    const opts: Partial<RealFlightOptions> = {};
+    for (const key of TRI_KEYS) {
+      if (form[key] !== 'free') opts[key] = form[key] === 'on';
+    }
+    if (form.windOn && form.windLock) opts.wind = 'level';
+    if (Object.keys(opts).length > 0) next.realOptions = opts;
+    else delete next.realOptions;
+    if (form.windOn) {
+      const speed = clampNum(form.windSpeed, 0.5, WIND_SPEED_MAX, 3);
+      const gust = clampNum(form.windGust, 0, WIND_GUST_MAX, 0);
+      const from = ((Math.round(clampNum(form.windFrom, -720, 720, 90)) % 360) + 360) % 360;
+      next.wind = { fromDeg: from, speed, ...(gust > 0 ? { gust } : {}) };
+    } else {
+      delete next.wind;
+    }
+    return next;
+  }
+}

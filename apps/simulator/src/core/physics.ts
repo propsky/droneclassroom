@@ -239,9 +239,15 @@ export function realPhysicsOn(): boolean {
  */
 export function setFlightPhysics(mode: FlightPhysics): void {
   if (flags.physics === mode) return;
-  // 教真實物理的關卡：不能切回簡易（線上與重播都擋，竄改錄製切回簡易也沒用）
-  if (mode === 'arcade' && RealOptions.levelForcesPhysics()) {
-    toast('這一關要用真實物理，離開這關才能切回簡易', 'warning');
+  // 教真實物理的關卡、老師鎖了物理的活動：不能切到別的（線上與重播都擋，竄改錄製也沒用）
+  const forcedMode = RealOptions.forcedPhysics();
+  if (forcedMode && mode !== forcedMode) {
+    toast(
+      RealOptions.activityKind()
+        ? `老師已把這個活動固定成${forcedMode === 'real' ? '真實' : '簡易'}物理`
+        : '這一關要用真實物理，離開這關才能切回簡易',
+      'warning',
+    );
     return;
   }
   recordAction({ a: 'physics', physics: mode });

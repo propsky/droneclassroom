@@ -269,6 +269,13 @@ async def _apply_broadcast(room: Room, payload: TeacherBroadcastPayload) -> None
         # 鎖定狀態存伺服器（遲到者補送），並回送看著這房的老師同步開關 UI
         room.roster.level_locked = payload.locked
         await room.roster.send_raw_to_teachers(payload.model_dump_json())
+    if payload.type == "activity_physics":
+        # 活動物理：記在房間（遲到者補送），回送老師同步表單；不帶 None 欄位（學生端看有沒有寫）
+        room.roster.set_activity_physics(payload)
+        wire = payload.wire()
+        await room.roster.send_raw_to_teachers(wire)
+        await room.roster.broadcast_raw_to_students(wire)
+        return
     await room.roster.broadcast_to_students(payload)
 
 

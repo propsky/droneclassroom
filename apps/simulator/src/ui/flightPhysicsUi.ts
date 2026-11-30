@@ -181,15 +181,19 @@ function realToast(): string {
 function syncOptions(): void {
   const user = RealOptions.user();
   const eff = RealOptions.effective();
-  const locked = new Set(RealOptions.inLevel() ? RealOptions.forcedKeys() : []);
+  const locked = new Set(RealOptions.forcedKeys());
+  // 這個場次用不到的細項（足球沒有定高輔助、風、墜毀；大亂鬥不墜毀）：停用、標「不適用」
+  const kind = RealOptions.activityKind();
+  const na = new Set<string>(kind === 'soccer' ? ['altHold', 'wind', 'crash'] : kind === 'arena' ? ['crash'] : []);
   for (const key of TOGGLES) {
     const b = $(`real-opt-${key}`) as HTMLButtonElement | null;
     if (!b) continue;
-    const on = locked.has(key) ? eff[key] : user[key];
+    const on = locked.has(key) || na.has(key) ? eff[key] : user[key];
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.classList.toggle('active', on);
-    b.disabled = locked.has(key);
-    b.dataset['lockTitle'] = locked.has(key) ? '這一關固定這樣設定' : '';
+    b.classList.toggle('is-na', na.has(key));
+    b.disabled = locked.has(key) || na.has(key);
+    b.dataset['lockTitle'] = locked.has(key) ? (RealOptions.activityKind() ? '老師固定這樣設定' : '這一關固定這樣設定') : '';
   }
   const wb = $('real-opt-wind') as HTMLButtonElement | null;
   if (wb) {
@@ -198,18 +202,21 @@ function syncOptions(): void {
     if (choice === 'level') label += RealOptions.levelHasWind() ? '（有風）' : '（沒風）';
     const span = wb.querySelector('span');
     if (span) span.textContent = `風：${label}`;
-    wb.disabled = locked.has('wind');
+    wb.classList.toggle('is-na', na.has('wind'));
+    wb.disabled = locked.has('wind') || na.has('wind');
   }
 }
 
-/** 物理切換鈕：這關一定要真實物理時鎖住 */
+/** 物理切換鈕：這關一定要真實物理、或老師鎖了活動的物理時鎖住 */
 function syncPhysicsLock(btn: HTMLElement | null): void {
   if (!(btn instanceof HTMLButtonElement)) return;
-  const lock = RealOptions.levelForcesPhysics();
-  btn.disabled = lock;
-  btn.title = lock
-    ? '這一關固定用真實物理（教力與運動），離開這關會回到你的選擇'
-    : '切換飛行物理：簡易（放開就停）／真實（四軸剛體：重力、慣性、馬達延遲、槳流）。所有模式都生效';
+  const forced = RealOptions.forcedPhysics();
+  btn.disabled = forced !== null;
+  btn.title = !forced
+    ? '切換飛行物理：簡易（放開就停）／真實（四軸剛體：重力、慣性、馬達延遲、槳流）。所有模式都生效'
+    : RealOptions.activityKind()
+      ? `老師已把這個活動固定成${forced === 'real' ? '真實' : '簡易'}物理，離開活動會回到你的選擇`
+      : '這一關固定用真實物理（教力與運動），離開這關會回到你的選擇';
 }
 
 export function initFlightPhysicsUi(): void {
@@ -229,18 +236,20 @@ export function initFlightPhysicsUi(): void {
   sync();
   syncOptions();
   bus.on('real-options-changed', syncOptions);
+  bus.on('soccer-exited', syncOptions);
+  bus.on('arena-exited', syncOptions);
 
-  // 換關：教真實物理的關卡強制真實物理；一般關卡回到自己的選擇
-  const applyLevelPhysics = (): void => {
-    if (RealOptions.levelForcesPhysics()) setFlightPhysics('real');
-    else setFlightPhysics(readSaved());
+  // 換關、進出活動、老師改設定：被鎖就照鎖的，不然回到自己的選擇（目標本身就合鎖，不會被擋）
+  const applySessionPhysics = (): void => {
+    const target = RealOptions.forcedPhysics() ?? readSaved();
+    if (flags.physics !== target) setFlightPhysics(target);
     sync();
     syncOptions();
   };
-  bus.on('level-loaded', applyLevelPhysics);
-  bus.on('level-cleared', applyLevelPhysics);
-  bus.on('soccer-entered', syncOptions);
-  bus.on('arena-entered', syncOptions);
+  for (const ev of ['level-loaded', 'level-cleared', 'soccer-entered', 'arena-entered', 'soccer-exited', 'arena-exited'] as const) {
+    bus.on(ev, applySessionPhysics);
+  }
+  bus.on('activity-physics-changed', applySessionPhysics);
 
   btn?.addEventListener('click', () => {
     const next: FlightPhysics = flags.physics === 'real' ? 'arcade' : 'real';

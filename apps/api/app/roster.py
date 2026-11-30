@@ -24,6 +24,7 @@ from starlette.websockets import WebSocketState
 
 from .protocol import (
     WS_CLOSE_REPLACED,
+    ActivityPhysicsPayload,
     LoadLevelPayload,
     LockLevelPayload,
     StudentBrief,
@@ -115,6 +116,21 @@ class Roster:
         self.level_locked = False
         # 老師最後一次廣播的關卡（load_level / race_start）；鎖定中遲到者補載入用
         self.current_level_id: str | None = None
+        # 老師設定的活動物理（arena / soccer → 設定）；遲到學生與重連老師補送
+        self.activity_physics: dict[str, ActivityPhysicsPayload] = {}
+
+    def set_activity_physics(self, payload: ActivityPhysicsPayload) -> None:
+        """記住老師的活動物理；policy 是空的（全部學生自選）就清掉。"""
+        policy = payload.policy
+        empty = policy is None or (
+            policy.physics is None
+            and policy.soccerFeel is None
+            and (policy.options is None or not policy.options.model_dump(exclude_none=True))
+        )
+        if empty:
+            self.activity_physics.pop(payload.activity, None)
+        else:
+            self.activity_physics[payload.activity] = payload
 
     # ---------- 連線生命週期 ----------
 
@@ -144,6 +160,8 @@ class Roster:
                 await send_safe(
                     record.ws, LockLevelPayload(type="lock_level", locked=True).model_dump_json()
                 )
+            for physics in self.activity_physics.values():
+                await send_safe(record.ws, physics.wire())
             if self.current_level_id is not None:
                 await send_safe(
                     record.ws,
@@ -185,9 +203,9 @@ class Roster:
         self._teachers.add(ws)
         await send_safe(ws, self._student_list_payload().model_dump_json())
         if self.level_locked:
-            await send_safe(
-                ws, LockLevelPayload(type="lock_level", locked=True).model_dump_json()
-            )
+            await send_safe(ws, LockLevelPayload(type="lock_level", locked=True).model_dump_json())
+        for physics in self.activity_physics.values():
+            await send_safe(ws, physics.wire())
 
     def remove_teacher(self, ws: WebSocket) -> None:
         """老師斷線：移出集合。"""
@@ -323,7 +341,10 @@ class Roster:
 
     async def broadcast_to_students(self, payload: TeacherBroadcastPayload) -> None:
         """老師 broadcast（已通過白名單驗證的 payload）→ 全體在線學生。"""
-        data = payload.model_dump_json()
+        await self.broadcast_raw_to_students(payload.model_dump_json())
+
+    async def broadcast_raw_to_students(self, data: str) -> None:
+        """已序列化的 JSON → 全體在線學生。"""
         for record in list(self._students):
             if record.ws is not None:
                 await send_safe(record.ws, data)
