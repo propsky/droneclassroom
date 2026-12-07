@@ -60,6 +60,7 @@ import { TouchJoystickLayout } from './ui/touchJoystickLayout';
 import { initLevelComplete } from './ui/levelComplete';
 import { initCalibrationOverlay } from './ui/calibrationOverlay';
 import { initPadSettings, initPadHint } from './ui/padSettings';
+import { initStickModeHelp } from './ui/stickModeHelp';
 import { initPadUi } from './ui/padUi';
 import {
   calibration,
@@ -279,6 +280,7 @@ initInputs({ toggleView: doToggleView });
 TouchJoystickToggle.init();
 initCalibrationOverlay(); // 搖桿校正精靈 overlay（在 initInputs 之後：狀態機已就緒）
 initPadSettings();
+initStickModeHelp(); // 實體搖桿的操作說明依握法畫（Mode 2 時和以前一樣）
 initPadHint();
 initPadUi();
 

@@ -1458,6 +1458,10 @@ body.touch-joysticks:not(.gamepad-connected):not(.ble-connected) #help-hud {
   white-space: nowrap;
 }
 /* 兩欄格線：左鍵帽（右對齊、固定欄寬）→ 右動作說明 */
+/* 依握法重畫的搖桿列：外層不佔格，裡面的鍵和說明照常排進 help-grid */
+.help-sticks {
+  display: contents;
+}
 .help-grid {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -2972,8 +2976,26 @@ body,
 }
 #calib-overlay .map-quick {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--sp-2);
   margin-bottom: var(--sp-3);
+}
+#calib-overlay .map-stick-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+#calib-overlay .map-stick-mode select {
+  height: 36px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-2);
+  color: var(--text-1);
+  font-size: var(--fs-sm);
 }
 #calib-overlay .map-table {
   display: flex;
@@ -2987,7 +3009,7 @@ body,
 }
 #calib-overlay .map-row {
   display: grid;
-  grid-template-columns: 52px minmax(120px, 1.4fr) minmax(72px, 1fr) auto auto auto;
+  grid-template-columns: 64px minmax(120px, 1.4fr) minmax(72px, 1fr) auto auto auto;
   gap: var(--sp-2);
   align-items: center;
   min-height: 40px;
@@ -3000,8 +3022,16 @@ body,
   border-color: var(--warn);
 }
 #calib-overlay .map-name {
+  display: flex;
+  flex-direction: column;
   font-size: var(--fs-sm);
   font-weight: 700;
+}
+#calib-overlay .map-hint {
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.2;
 }
 #calib-overlay .map-source {
   display: flex;
@@ -3044,7 +3074,7 @@ body,
   display: block;
 }
 #calib-overlay .is-pro .map-row {
-  grid-template-columns: 52px minmax(108px, 1.2fr) minmax(64px, 0.8fr) 52px minmax(88px, 1fr) auto auto auto auto;
+  grid-template-columns: 64px minmax(108px, 1.2fr) minmax(64px, 0.8fr) 52px minmax(88px, 1fr) auto auto auto auto;
 }
 #calib-overlay .map-raw,
 #calib-overlay .map-ends-text {
@@ -3181,6 +3211,62 @@ body,
   background: var(--accent);
   box-shadow: 0 0 8px var(--accent);
 }
+.pad-status-sub {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+/* 更新頻率：放在狀態列下方，偏慢時改警示色（加 .pad-note 提高優先，蓋過後面 .pad-note 的 margin） */
+.pad-note.pad-rate {
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-4);
+}
+.pad-note.pad-rate.slow {
+  color: var(--warn);
+}
+.pad-warn {
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+/* 連不上時的檢查清單（預設收合） */
+.pad-help {
+  margin-bottom: var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.pad-help summary {
+  cursor: pointer;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  color: var(--text-1);
+  font-weight: 600;
+}
+.pad-help ul {
+  margin: var(--sp-2) 0 var(--sp-3);
+  padding-left: 1.25rem;
+  line-height: 1.6;
+}
+.pad-help li + li {
+  margin-top: var(--sp-1);
+}
+.pad-diag {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: var(--sp-2);
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-0);
+  color: var(--text-1);
+  font-size: var(--fs-xs);
+  resize: vertical;
+}
 .pad-tuning {
   display: flex;
   flex-direction: column;
@@ -3305,6 +3391,25 @@ body,
 .pad-hint-text {
   flex: 1;
   min-width: 0;
+}
+.pad-hint-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+.pad-hint-help {
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--brand);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .pad-hint-dismiss {
   display: none;

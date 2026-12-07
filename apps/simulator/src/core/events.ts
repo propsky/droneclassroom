@@ -196,6 +196,8 @@ export interface CoreEventMap {
     hatNote: string;
     deadzone: number;
     expo: number;
+    /** 握法（1 日本手、2 美國手、3 中國手）：只影響提示和「套用」用哪組手把預設 */
+    stickMode: 1 | 2 | 3;
     rows: {
       id: string;
       label: string;
@@ -203,7 +205,11 @@ export interface CoreEventMap {
       deviceLabel: string;
       radioLabel: string;
       sourceText: string;
+      /** 例：「左手上下」（握法）、「撥過去暫停」；沒有就空字串 */
+      hint: string;
       reversed: boolean;
+      /** 反向對這一列有沒有作用（暫停綁按鈕時沒有） */
+      canReverse: boolean;
       bar: number;
       rawText: string;
       centerText: string;

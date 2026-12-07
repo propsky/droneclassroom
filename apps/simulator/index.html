@@ -81,7 +81,11 @@
                             <!-- 搖桿連線提示：放在操控組裡當說明，不再自己跳出來蓋畫面 -->
                             <div id="pad-hint" class="pad-hint" role="note">
                                 <span class="pad-hint-ic btn-ic" data-icon="gamepad"></span>
-                                <span id="pad-hint-text" class="pad-hint-text"></span>
+                                <span class="pad-hint-body">
+                                    <span id="pad-hint-text" class="pad-hint-text"></span>
+                                    <!-- 搖桿設定鈕要連線後才出現，連不上的人從這裡打開檢查清單 -->
+                                    <button type="button" id="pad-hint-help" class="pad-hint-help">連不上？看檢查清單</button>
+                                </span>
                                 <button type="button" id="pad-hint-dismiss" class="pad-hint-dismiss">知道了</button>
                             </div>
                         </section>
@@ -225,9 +229,12 @@
                         <!-- 實體搖桿（body.gamepad-connected 優先） -->
                         <div id="help-gamepad" class="help-variant">
                             <div class="help-grid">
+                                <!-- 搖桿列依握法重畫（src/ui/stickModeHelp.ts）；這裡是 Mode 2 的預設 -->
+                                <div id="help-gamepad-sticks" class="help-sticks" data-mode="2">
                                 <span class="help-keys"><kbd>左桿 ↕</kbd></span><span class="help-desc help-desc-key"><span class="arcade-only">上升 / 下降</span><span class="real-only">加 / 減油門（放開會保持）</span></span>
                                 <span class="help-keys"><kbd>左桿 ↔</kbd></span><span class="help-desc">轉機頭</span>
                                 <span class="help-keys"><kbd>右桿</kbd></span><span class="help-desc">前後左右</span>
+                                </div>
                                 <span class="help-keys"><kbd>A</kbd><kbd>B</kbd></span><span class="help-desc">起飛・降落</span>
                                 <span class="help-keys"><kbd>X</kbd></span><span class="help-desc">重置</span>
                                 <span class="help-keys"><kbd>START</kbd><kbd>Y</kbd></span><span class="help-desc">暫停・關卡選單</span>
@@ -275,7 +282,7 @@
 <div id="pause-overlay" class="modal-overlay">
     <div class="modal-card">
         <div class="level-intro-title">已暫停</div>
-        <div class="level-intro-body">計時已凍結。按「繼續」，或搖桿 A / START 回到飛行。</div>
+        <div class="level-intro-body">計時已凍結。按「繼續」，或搖桿 A / START 回到飛行；設了暫停開關的話，把開關撥回來也可以。</div>
         <button id="pause-resume" class="modal-btn">▶ 繼續</button>
         <button id="pause-restart" class="modal-btn modal-btn-ghost">↻ 重新本關</button>
     </div>
@@ -505,6 +512,8 @@
     <div class="pad-settings-card">
         <h2 id="pad-settings-title"><span class="btn-ic" data-icon="gamepad" data-icon-size="20"></span>搖桿設定</h2>
         <div id="pad-settings-status" class="pad-status"><span class="pad-status-dot"></span><span>尚未連線</span></div>
+        <p id="pad-settings-noaxes" class="pad-warn" role="alert" hidden>這個裝置只回報按鈕，沒有任何搖桿軸。遙控器請到模型設定的 USB Joystick 改用 Classic，或把 CH1–CH4 設成軸，再重新插上。</p>
+        <p id="pad-settings-rate" class="pad-note pad-rate" aria-live="polite" hidden></p>
         <div id="pad-settings-tuning" class="pad-tuning">
             <div class="pad-tuning-row">
                 <span class="pad-tuning-label">死區</span>
@@ -528,6 +537,19 @@
             <button type="button" id="pad-start-calib" class="pad-btn-primary">通道對應</button>
             <p class="pad-note">一列一個功能。點「指定」後動一下就寫入。解鎖可以略過，鍵盤和畫面搖桿仍用開始鍵起飛。</p>
         </div>
+        <details id="pad-settings-help" class="pad-help">
+            <summary>連不上搖桿或遙控器？</summary>
+            <ul>
+                <li>先動一下搖桿或按任意鍵：瀏覽器收到輸入後，網頁才看得到裝置。</li>
+                <li>遙控器（EdgeTX／OpenTX，例如 RadioMaster）：插上 USB 後遙控器會跳出選單，請選「USB Joystick (HID)」，不要選 Storage 或 Serial。</li>
+                <li>USB-C 對 USB-C 線沒反應時，改用 USB-A 對 USB-C 線（可經 USB 集線器或轉接頭）：有些遙控器用 C 對 C 線時電腦不供電。</li>
+                <li>只有按鈕、搖桿沒反應：遙控器模型設定裡的 USB Joystick 若是 Advanced 而且沒把通道設成軸，電腦只收得到按鈕。改用 Classic，或把 CH1–CH4 設成軸後重新插上。</li>
+                <li>一直偵測不到時，換 Chrome 或 Edge 試試；網頁嵌在其他網站的框架裡時，瀏覽器可能不讓它讀搖桿，請直接開啟本網站。</li>
+            </ul>
+            <button type="button" id="pad-copy-diag" class="pad-btn-secondary">複製診斷資訊</button>
+            <p class="pad-note">回報問題時貼上這段文字，裡面有瀏覽器版本、搖桿名稱、軸數與更新頻率。</p>
+            <textarea id="pad-diag-text" class="pad-diag mono" rows="8" readonly hidden aria-label="診斷資訊"></textarea>
+        </details>
         <button type="button" id="pad-reset-all" class="pad-btn-ghost">重置所有搖桿設定</button>
         <div class="pad-settings-actions">
             <button type="button" id="pad-settings-close" class="pad-btn-secondary">關閉</button>
@@ -547,7 +569,14 @@
         </header>
         <p id="map-status" class="map-status"></p>
         <div class="map-quick">
-            <button type="button" id="map-mode2" class="btn-skip">Mode 2 套用</button>
+            <label class="map-stick-mode">握法
+                <select id="map-stick-mode" aria-label="握法">
+                    <option value="1">Mode 1（日本手）</option>
+                    <option value="2" selected>Mode 2（美國手）</option>
+                    <option value="3">Mode 3（中國手）</option>
+                </select>
+            </label>
+            <button type="button" id="map-mode-apply" class="btn-skip">套用 Mode 2 預設</button>
             <button type="button" id="map-guide" class="btn-skip">逐步指定</button>
         </div>
         <div id="map-body">

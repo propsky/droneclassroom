@@ -334,6 +334,66 @@ describe('GamepadConfigStore', () => {
     expect(empty.persistConfig).toBe(false);
     expect(empty.rewrite).toBe(true);
   });
+
+  it('讀不懂的存檔會被預設蓋掉，所以把原文交給呼叫端備份', () => {
+    const notJson = GamepadConfigStore.migrate('{', '1.7.0');
+    expect(notJson.backup).toBe('{');
+    const wrongShape = JSON.stringify({ deadzone: 0.2 }); // 缺 axes / buttonMap
+    const unreadable = GamepadConfigStore.migrate(wrongShape, '1.7.0');
+    expect(unreadable.config.axes).toEqual(fresh().axes);
+    expect(unreadable.persistConfig).toBe(true);
+    expect(unreadable.backup).toBe(wrongShape);
+  });
+
+  it('暫停開關讀得回來；舊存檔沒有就不出現；讀不懂的當沒設定、不影響其他欄位', () => {
+    const read = (pause: unknown) =>
+      GamepadConfigStore.migrate(JSON.stringify({ ...fresh(), pause }), '1.7.0').config;
+    expect(read({ kind: 'axis', index: 5, at: -0.5, above: true }).pause).toEqual({
+      kind: 'axis',
+      index: 5,
+      at: -0.5,
+      above: true,
+    });
+    expect(read({ kind: 'button', index: 6 }).pause).toEqual({ kind: 'button', index: 6 });
+    expect(read(null).pause).toBeNull();
+    expect('pause' in GamepadConfigStore.migrate(JSON.stringify(fresh()), '1.7.0').config).toBe(false);
+    for (const bad of [
+      { kind: 'axis', index: 5, at: 'x', above: true },
+      { kind: 'axis', index: 5, at: 0 },
+      { kind: 'axis', index: 5, at: 9, above: true },
+      { kind: 'button', index: -1 },
+      { kind: 'hat', index: 1 },
+      'axis',
+    ]) {
+      const config = read(bad);
+      expect('pause' in config).toBe(false);
+      expect(config.axes).toEqual(fresh().axes);
+    }
+  });
+
+  it('兩側行程讀得回來；舊存檔沒有就不出現；有負數或非數字整列不讀', () => {
+    const withSpans = JSON.stringify({ ...fresh(), spanBelow: [0, 0.9, 0, 0], spanAbove: [0, 1, 0, 0] });
+    const ok = GamepadConfigStore.migrate(withSpans, '1.7.0');
+    expect(ok.config.spanBelow).toEqual([0, 0.9, 0, 0]);
+    expect(ok.config.spanAbove).toEqual([0, 1, 0, 0]);
+    const old = GamepadConfigStore.migrate(JSON.stringify(fresh()), '1.7.0');
+    expect('spanBelow' in old.config).toBe(false);
+    expect('spanAbove' in old.config).toBe(false);
+    const bad = GamepadConfigStore.migrate(
+      JSON.stringify({ ...fresh(), spanBelow: [0, -0.5], spanAbove: [0, 'x'] }),
+      '1.7.0',
+    );
+    expect(bad.config.spanBelow).toBeUndefined();
+    expect(bad.config.spanAbove).toBeUndefined();
+    expect(bad.backup).toBeNull(); // 其他欄位讀得懂，不算壞檔
+  });
+
+  it('讀得懂或沒有存檔時不備份', () => {
+    const current = JSON.stringify(fresh());
+    expect(GamepadConfigStore.migrate(current, '1.7.0').backup).toBeNull();
+    expect(GamepadConfigStore.migrate(current, '1.5.1').backup).toBeNull();
+    expect(GamepadConfigStore.migrate(null, null).backup).toBeNull();
+  });
 });
 
 describe('飛行契約', () => {

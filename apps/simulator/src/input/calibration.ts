@@ -4,7 +4,10 @@
 // 狀態機不碰 DOM；ui/calibrationOverlay.ts 訂閱 calib-view。
 import { bus, toast, type CoreEventMap } from '../core/events';
 import { urlPresetOverrides } from './padMath';
+import { DeviceProfiles, type ProfileLoad } from './deviceProfiles';
 import { ChannelPanel, type ChannelDetail, type ChannelRowId } from './channelMap';
+import type { PauseBinding } from './pauseSwitch';
+import { StickModePreference, type StickMode } from './stickMode';
 
 export type { ChannelDetail, ChannelRowId };
 import { YawExpoPreference } from './yawExpoPref';
@@ -30,6 +33,12 @@ export interface GamepadConfig {
   /** 每軸範圍（校正精靈量測；套用時 (raw - center) / range） */
   range: number[];
   /**
+   * 每軸中心以下 / 以上的行程（「量行程」時記下，見 padMath.settleEndpoints）。
+   * 0 或缺少 = 這根軸沒量過，飛行照舊用對稱的 range。舊存檔沒有這兩個欄位，行為不變。
+   */
+  spanBelow?: number[];
+  spanAbove?: number[];
+  /**
    * 選用的解鎖來源。飛行迴圈不讀這個欄位，
    * 鍵盤與虛擬搖桿仍走開始 + 起飛。null = 這次明確跳過。
    * invert 只給對應表面板的反轉顯示，飛行不讀。
@@ -39,6 +48,11 @@ export interface GamepadConfig {
    * 起飛／降落／重置列的表頭反轉。飛行仍看按下邊緣，不讀這個欄位。
    */
   buttonReverse?: Partial<Record<ButtonFn, boolean>>;
+  /**
+   * 選用的暫停開關／按鈕（input/pauseSwitch.ts）。缺少或 null = 沒設定，START 仍可暫停。
+   * 只有實體搖桿讀；鍵盤 P、畫面按鈕、BLE 不受影響。
+   */
+  pause?: PauseBinding | null;
 }
 
 export interface PadSnapshot {
@@ -83,6 +97,8 @@ interface Notice {
 }
 
 export const CALIB_LS_KEY = 'creafly_gamepad_calib';
+/** 讀不懂的校正存檔原文另存於此（只留最近一份），之後需要時可手動找回 */
+export const CALIB_BACKUP_LS_KEY = 'creafly_gamepad_calib.invalid';
 const VERSION_LS_KEY = 'creafly_app_version';
 /** 1.7.0：通道對應表。舊的 1.5 / 1.6 設定檔欄位仍可沿用，不再整包刪除。 */
 export const CALIB_VERSION = '1.7.0';
@@ -102,25 +118,29 @@ export class GamepadConfigStore {
     };
   }
 
+  /**
+   * 讀不懂的存檔會被預設值蓋掉，所以回傳 `backup`（原文）讓呼叫端先另存，
+   * 校正資料才不會無聲消失。讀得懂時 backup 為 null。
+   */
   static migrate(
     savedJson: string | null,
     storedVersion: string | null,
-  ): { config: GamepadConfig; rewrite: boolean; persistConfig: boolean } {
+  ): { config: GamepadConfig; rewrite: boolean; persistConfig: boolean; backup: string | null } {
     const versionDiffers = storedVersion !== CALIB_VERSION;
     if (!savedJson) {
-      return { config: GamepadConfigStore.fresh(), rewrite: versionDiffers, persistConfig: false };
+      return { config: GamepadConfigStore.fresh(), rewrite: versionDiffers, persistConfig: false, backup: null };
     }
     let raw: unknown;
     try {
       raw = JSON.parse(savedJson);
     } catch {
-      return { config: GamepadConfigStore.fresh(), rewrite: true, persistConfig: true };
+      return { config: GamepadConfigStore.fresh(), rewrite: true, persistConfig: true, backup: savedJson };
     }
     const parsed = GamepadConfigStore.fromUnknown(raw);
     if (!parsed) {
-      return { config: GamepadConfigStore.fresh(), rewrite: true, persistConfig: true };
+      return { config: GamepadConfigStore.fresh(), rewrite: true, persistConfig: true, backup: savedJson };
     }
-    return { config: parsed, rewrite: versionDiffers, persistConfig: versionDiffers };
+    return { config: parsed, rewrite: versionDiffers, persistConfig: versionDiffers, backup: null };
   }
 
   static fromUnknown(raw: unknown): GamepadConfig | null {
@@ -133,7 +153,11 @@ export class GamepadConfigStore {
     const center = GamepadConfigStore.readNumList(o.center);
     const range = GamepadConfigStore.readNumList(o.range);
     const dead = GamepadConfigStore.readNum(o.deadzone);
+    const spanBelow = GamepadConfigStore.readSpanList(o.spanBelow);
+    const spanAbove = GamepadConfigStore.readSpanList(o.spanAbove);
     return {
+      ...(spanBelow ? { spanBelow } : {}),
+      ...(spanAbove ? { spanAbove } : {}),
       deadzone: dead !== null && dead > 0 && dead < 1 ? dead : base.deadzone,
       invertThrottle: o.invertThrottle === true,
       invertPitch: o.invertPitch === true,
@@ -145,7 +169,26 @@ export class GamepadConfigStore {
       range: range ?? base.range.slice(),
       arm: GamepadConfigStore.readArm(o.arm),
       buttonReverse: GamepadConfigStore.readButtonReverse(o.buttonReverse),
+      ...GamepadConfigStore.pauseField(GamepadConfigStore.readPause(o.pause)),
     };
+  }
+
+  /** 讀不懂的暫停設定當作沒設定（undefined），不影響其他欄位 */
+  private static readPause(v: unknown): PauseBinding | null | undefined {
+    if (v === null) return null;
+    if (!v || typeof v !== 'object') return undefined;
+    const o = v as Record<string, unknown>;
+    const index = GamepadConfigStore.readIndex(o.index);
+    if (index === null) return undefined;
+    if (o.kind === 'button') return { kind: 'button', index };
+    if (o.kind !== 'axis') return undefined;
+    const at = GamepadConfigStore.readNum(o.at);
+    if (at === null || Math.abs(at) > 2 || typeof o.above !== 'boolean') return undefined;
+    return { kind: 'axis', index, at, above: o.above };
+  }
+
+  private static pauseField(pause: PauseBinding | null | undefined): Pick<GamepadConfig, 'pause'> {
+    return pause === undefined ? {} : { pause };
   }
 
   private static readNum(v: unknown): number | null {
@@ -190,6 +233,13 @@ export class GamepadConfigStore {
     return out;
   }
 
+  /** 兩側行程：每項必須是 ≥ 0 的有限數；有任何一項不合法就整列不讀（退回對稱 range） */
+  private static readSpanList(v: unknown): number[] | null {
+    const list = GamepadConfigStore.readNumList(v);
+    if (!list || list.some((n) => n < 0)) return null;
+    return list;
+  }
+
   private static readArm(v: unknown): AxisArm | null | undefined {
     if (v === null) return null;
     if (!v || typeof v !== 'object') return undefined;
@@ -232,19 +282,71 @@ function writeConfig(next: GamepadConfig): void {
   gamepadConfig.buttonMap = { ...next.buttonMap };
   gamepadConfig.center = next.center.slice();
   gamepadConfig.range = next.range.slice();
+  // 沒有就刪掉，不能留著上一份設定的值（換裝置、重置時）
+  if (next.spanBelow) gamepadConfig.spanBelow = next.spanBelow.slice();
+  else delete gamepadConfig.spanBelow;
+  if (next.spanAbove) gamepadConfig.spanAbove = next.spanAbove.slice();
+  else delete gamepadConfig.spanAbove;
   if (next.arm === undefined) delete gamepadConfig.arm;
   else gamepadConfig.arm = next.arm ? { ...next.arm } : null;
   if (!next.buttonReverse) delete gamepadConfig.buttonReverse;
   else gamepadConfig.buttonReverse = { ...next.buttonReverse };
+  if (next.pause === undefined) delete gamepadConfig.pause;
+  else gamepadConfig.pause = next.pause ? { ...next.pause } : null;
 }
 
-/** 重置為預設並清除 localStorage 校正資料 */
+/** 目前接著的實體搖桿 id（gamepad.ts 連線時設定、斷線時清掉）；null = 沒有 */
+let activeDeviceId: string | null = null;
+
+/** localStorage 在無痕模式、被封鎖時存取會丟例外 → 回傳 null，各搖桿設定這項功能就不啟用 */
+function deviceProfiles(): DeviceProfiles<GamepadConfig> | null {
+  try {
+    return new DeviceProfiles(localStorage, (raw) => GamepadConfigStore.fromUnknown(raw));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 接上搖桿時呼叫：有這支搖桿自己的設定就套用；沒有就用共用存檔（= 以前的行為）。
+ * id 為 null（斷線）只清掉目前的裝置，設定維持不動（斷線不該讓手感突然變掉）。
+ * 回傳是否套用了這支搖桿自己的設定。
+ */
+export function selectDeviceProfile(id: string | null): boolean {
+  activeDeviceId = id || null;
+  if (!activeDeviceId) return false;
+  let own: ProfileLoad<GamepadConfig> = { status: 'none' };
+  try {
+    own = deviceProfiles()?.load(activeDeviceId) ?? own;
+  } catch (e) {
+    console.warn('[校正] 讀取這支搖桿的設定失敗', e);
+  }
+  if (own.status === 'ok') {
+    writeConfig(own.config);
+    applyUrlPresets();
+    return true;
+  }
+  if (own.status === 'invalid') {
+    console.warn(`[校正] 讀不懂這支搖桿上次的設定，改用共用設定；原資料另存在 localStorage「${own.backupKey}」`);
+    // 畫面一次只顯示一則提示，連線流程接著還會送「偵測到搖桿」：延到這一輪結束再送才看得到
+    setTimeout(() => toast('⚠️ 這支搖桿上次的設定讀不到，先用共用設定；請重新做「通道對應」', 'warning'), 0);
+  }
+  loadGamepadConfig();
+  return false;
+}
+
+/** 重置為預設並清除 localStorage 校正資料（共用存檔與每支搖桿各自的設定） */
 export function resetGamepadConfig(): void {
   writeConfig(GamepadConfigStore.fresh());
   delete gamepadConfig.arm;
   applyUrlPresets();
   try {
     localStorage.removeItem(CALIB_LS_KEY);
+  } catch {
+    /* ignore */
+  }
+  try {
+    deviceProfiles()?.clearAll();
   } catch {
     /* ignore */
   }
@@ -257,6 +359,16 @@ export function loadGamepadConfig(): void {
     const storedVer = localStorage.getItem(VERSION_LS_KEY);
     const saved = localStorage.getItem(CALIB_LS_KEY);
     const migrated = GamepadConfigStore.migrate(saved, storedVer);
+    if (migrated.backup !== null) {
+      // 先另存原文再覆寫；備份寫不進去（無痕模式、容量滿）也照常載入預設值
+      try {
+        localStorage.setItem(CALIB_BACKUP_LS_KEY, migrated.backup);
+      } catch {
+        /* ignore */
+      }
+      console.warn(`[校正] 讀不懂上次的搖桿設定，已改用預設值；原資料另存在 localStorage「${CALIB_BACKUP_LS_KEY}」`);
+      toast('⚠️ 上次的搖桿設定讀不到，已改用預設值，請重新做「通道對應」', 'warning');
+    }
     writeConfig(migrated.config);
     if (migrated.rewrite) localStorage.setItem(VERSION_LS_KEY, CALIB_VERSION);
     if (migrated.persistConfig) saveGamepadConfig();
@@ -269,12 +381,19 @@ export function loadGamepadConfig(): void {
   applyUrlPresets();
 }
 
+/** 存共用存檔（行為同以前）；接著實體搖桿時，另存一份給這支搖桿 */
 export function saveGamepadConfig(): void {
   try {
     localStorage.setItem(CALIB_LS_KEY, JSON.stringify(gamepadConfig));
     localStorage.setItem(VERSION_LS_KEY, CALIB_VERSION);
   } catch {
     /* ignore（無痕模式等） */
+  }
+  if (!activeDeviceId) return;
+  try {
+    deviceProfiles()?.save(activeDeviceId, gamepadConfig);
+  } catch {
+    /* ignore（容量滿等） */
   }
 }
 
@@ -667,6 +786,7 @@ export class CalibrationWizard {
       center: base.center.slice(),
       range: base.range.slice(),
       arm: base.arm ? { ...base.arm } : base.arm,
+      ...(base.pause !== undefined ? { pause: base.pause ? { ...base.pause } : null } : {}),
     };
     for (const fn of STICKS) {
       const index = this.assignedAxes[fn];
@@ -1186,6 +1306,8 @@ function pump(): void {
 export function initCalibration(padReader: () => PadSnapshot): void {
   readPad = padReader;
   loadGamepadConfig();
+  // 搖桿可能比這裡早連上（?fakepad=1 在 initGamepad 就連線）：共用存檔載入後再套一次它自己的設定
+  if (activeDeviceId) selectDeviceProfile(activeDeviceId);
 }
 
 export function startCalibration(): void {
@@ -1196,6 +1318,7 @@ export function startCalibration(): void {
   }
   panel = new ChannelPanel();
   panel.load(gamepadConfig);
+  panel.setStickMode(StickModePreference.get(), { announce: false });
   panel.start();
   syncFlag();
   bus.emit('calib-show', { show: true });
@@ -1216,6 +1339,7 @@ export function endCalibration(save: boolean): void {
       range: gamepadConfig.range,
       buttons: gamepadConfig.buttonMap,
       arm: gamepadConfig.arm ?? null,
+      pause: gamepadConfig.pause ?? null,
     });
   } else if (was) {
     toast('校正取消');
@@ -1252,16 +1376,25 @@ export function toggleMapReverse(row: ChannelRowId): void {
   mutate((map) => map.toggleReverse(row));
 }
 
-export function applyMapMode2(): void {
-  mutate((map) => map.applyMode2());
+/** 依目前選的握法，套用一般手把的預設對應（按「套用」才存） */
+export function applyMapModePreset(): void {
+  mutate((map) => map.applyModePreset(StickModePreference.get()));
+}
+
+/** 換握法：記住偏好、更新各列「左手上下」之類的提示；不改對應 */
+export function setMapStickMode(mode: StickMode): void {
+  StickModePreference.set(mode);
+  StickModePreference.write(StickModePreference.browserStore(), mode);
+  mutate((map) => map.setStickMode(mode));
 }
 
 export function startMapGuide(): void {
   mutate((map) => map.startGuide());
 }
 
-export function clearMapArm(): void {
-  mutate((map) => map.clearArm());
+/** 清除選用的列（解鎖、暫停） */
+export function clearMapRow(row: ChannelRowId): void {
+  mutate((map) => map.clearRow(row));
 }
 
 export function setMapDeadzone(value: number): void {

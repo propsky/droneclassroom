@@ -4,8 +4,9 @@
 // 開發後門：?fakepad=1 注入假搖桿訊號（headless 驗收 / 沒實體搖桿時測校正精靈用）。
 // 軸數以連線實際回報為準，不補 0、不截成 4，校正精靈才不會把「沒有的軸」看成停在中心的開關。
 import { bus, toast } from '../core/events';
-import { gamepadConfig } from './calibration';
+import { gamepadConfig, selectDeviceProfile } from './calibration';
 import { normalizeGamepadAxis } from './padMath';
+import { DeviceModel } from './deviceModel';
 
 export const gamepadState = {
   connected: false,
@@ -45,6 +46,7 @@ function setGamepadConnected(on: boolean, id = ''): void {
 }
 
 function disconnectGamepad(): void {
+  selectDeviceProfile(null);
   gamepadState.index = null;
   gamepadState.id = '';
   gamepadState.axes = [];
@@ -76,6 +78,7 @@ function initFakepad(): void {
   (window as unknown as Record<string, unknown>)['__fakepad'] = fakepad;
   gamepadState.index = -1;
   gamepadState.id = 'Fake Gamepad (?fakepad=1)';
+  selectDeviceProfile(gamepadState.id);
   gamepadState.axes = reportedAxes(fakepad.axes);
   gamepadState.buttons = fakepad.buttons.slice();
   gamepadState.prevButtons = fakepad.buttons.slice();
@@ -87,8 +90,14 @@ function connect(gp: Gamepad): void {
   if (gamepadState.connected && gamepadState.index === gp.index) return;
   gamepadState.index = gp.index;
   gamepadState.id = gp.id;
+  // 先換成這支搖桿的設定，再通知 UI（設定面板顯示的死區、反轉才會是這支的）
+  const ownProfile = selectDeviceProfile(gp.id);
   setGamepadConnected(true, gp.id);
-  toast(`🎮 偵測到搖桿：${gp.id.substring(0, 40)}`, 'success');
+  const name = DeviceModel.displayName(gp.id).substring(0, 40);
+  toast(
+    ownProfile ? `🎮 偵測到搖桿：${name}（已套用這支搖桿上次的設定）` : `🎮 偵測到搖桿：${name}`,
+    'success',
+  );
   if (!gp.mapping) {
     setTimeout(
       () => toast('⚠ 非標準搖桿 — 點右上「搖桿」→ 開始校正精靈', 'warning'),
@@ -148,7 +157,10 @@ function axis(i: number): number {
   const raw = gamepadState.axes[i] ?? 0;
   const c = gamepadConfig.center[i] ?? 0;
   const r = gamepadConfig.range[i] || 1;
-  return normalizeGamepadAxis(raw, c, r, gamepadConfig.deadzone);
+  return normalizeGamepadAxis(raw, c, r, gamepadConfig.deadzone, {
+    below: gamepadConfig.spanBelow?.[i],
+    above: gamepadConfig.spanAbove?.[i],
+  });
 }
 
 export function gamepadAxes(): { throttle: number; yaw: number; pitch: number; roll: number } {

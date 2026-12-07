@@ -4,6 +4,8 @@ import {
   computeCalibRanges,
   detectButtonEdge,
   normalizeGamepadAxis,
+  settleEndpoints,
+  MIN_AXIS_SPAN,
   resolveStickSource,
   urlPresetOverrides,
 } from './padMath';
@@ -151,5 +153,77 @@ describe('detectButtonEdge', () => {
     expect(detectButtonEdge(true, false)).toBe(true);
     expect(detectButtonEdge(true, true)).toBe(false);
     expect(detectButtonEdge(false, false)).toBe(false);
+  });
+});
+
+describe('normalizeGamepadAxis 兩側行程', () => {
+  it('沒給兩側行程時和舊公式完全相同', () => {
+    for (const raw of [-1, -0.37, 0, 0.2, 0.8, 1.3]) {
+      expect(normalizeGamepadAxis(raw, 0.1, 0.9, 0.05, undefined)).toBe(normalizeGamepadAxis(raw, 0.1, 0.9, 0.05));
+      expect(normalizeGamepadAxis(raw, 0.1, 0.9, 0.05, {})).toBe(normalizeGamepadAxis(raw, 0.1, 0.9, 0.05));
+    }
+  });
+
+  it('中心以下、以上各用自己的行程', () => {
+    const spans = { below: 0.9, above: 0.5 };
+    expect(normalizeGamepadAxis(-0.8, 0.1, 0.9, 0, spans)).toBeCloseTo(-1);
+    expect(normalizeGamepadAxis(0.6, 0.1, 0.9, 0, spans)).toBeCloseTo(1);
+    expect(normalizeGamepadAxis(0.35, 0.1, 0.9, 0, spans)).toBeCloseTo(0.5);
+  });
+
+  it('某一側是 0、負數或 NaN 時，那一側退回對稱 range', () => {
+    expect(normalizeGamepadAxis(0.5, 0, 1, 0, { below: 0.5, above: 0 })).toBeCloseTo(0.5);
+    expect(normalizeGamepadAxis(0.5, 0, 1, 0, { above: -1 })).toBeCloseTo(0.5);
+    expect(normalizeGamepadAxis(-0.5, 0, 1, 0, { below: Number.NaN })).toBeCloseTo(-0.5);
+    expect(normalizeGamepadAxis(-0.25, 0, 1, 0, { below: 0.5 })).toBeCloseTo(-0.5);
+  });
+});
+
+describe('settleEndpoints', () => {
+  it('會回中的搖桿：中心不動，兩側分開記', () => {
+    const r = settleEndpoints(0.1, -0.8, 1);
+    expect(r.recentered).toBe(false);
+    expect(r.center).toBeCloseTo(0.1);
+    expect(r.below).toBeCloseTo(0.9);
+    expect(r.above).toBeCloseTo(0.9);
+    expect(r.range).toBeCloseTo(0.9);
+  });
+
+  it('按下時停在最低或最高（不回中的油門）：中心改成兩端中間', () => {
+    for (const press of [1, -1, 0.75, -0.75]) {
+      const r = settleEndpoints(press, -1, 1);
+      expect(r.recentered).toBe(true);
+      expect(r.center).toBeCloseTo(0);
+      expect(r.below).toBeCloseTo(1);
+      expect(r.above).toBeCloseTo(1);
+    }
+  });
+
+  it('離端點剛好 15% 以上就不改中心', () => {
+    // 總行程 2，15% = 0.3；離最高 0.31 → 不改
+    expect(settleEndpoints(0.69, -1, 1).recentered).toBe(false);
+    expect(settleEndpoints(0.71, -1, 1).recentered).toBe(true);
+  });
+
+  it('幾乎沒推（總行程 < 0.5）時不改中心，行程保底', () => {
+    const r = settleEndpoints(0.2, 0.1, 0.3);
+    expect(r.recentered).toBe(false);
+    expect(r.center).toBeCloseTo(0.2);
+    expect(r.below).toBe(MIN_AXIS_SPAN);
+    expect(r.above).toBe(MIN_AXIS_SPAN);
+    expect(r.range).toBe(MIN_AXIS_SPAN);
+  });
+
+  it('對稱 range 與舊公式相同（兩側取大、保底 0.5）', () => {
+    const r = settleEndpoints(0, -0.6, 0.9);
+    expect(r.range).toBeCloseTo(0.9);
+    expect(r.below).toBeCloseTo(0.6);
+    expect(r.above).toBeCloseTo(0.9);
+  });
+
+  it('只往一側推、另一側沒動：沒動的那側保底，不會除以 0', () => {
+    const r = settleEndpoints(0, 0, 0.3); // 行程 0.3 < 0.5，不改中心
+    expect(r.below).toBe(MIN_AXIS_SPAN);
+    expect(Number.isFinite(normalizeGamepadAxis(-0.1, r.center, r.range, 0, r))).toBe(true);
   });
 });

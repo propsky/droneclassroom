@@ -3,7 +3,7 @@
 // 鍵盤可與搖桿並用（教室常見：鍵盤微調 + 手把主控）。
 import type { ControlFrame } from '../core/physics';
 import { autoLand, padTakeoff } from '../core/physics';
-import { droneState, YAW_KEY_RATE, YAW_STICK_RATE } from '../core/droneState';
+import { droneState, flags, YAW_KEY_RATE, YAW_STICK_RATE } from '../core/droneState';
 import { resetMission } from '../core/level';
 import { toast } from '../core/events';
 import { keys, initKeyboard } from './keyboard';
@@ -23,6 +23,10 @@ import { resolveStickSource, type StickAxes } from './padMath';
 import { StickCurve } from './stickCurve';
 import { YawExpoPreference } from './yawExpoPref';
 import { YawKeyRamp } from './yawKeyRamp';
+import { initDisconnectPause } from './disconnectPause';
+import { PauseSwitch } from './pauseSwitch';
+import { StickModePreference } from './stickMode';
+import { isPausable, pauseGame, resumeGame } from '../core/pause';
 
 export { isTouchDevice, touchJoysticksShouldShow };
 
@@ -41,12 +45,14 @@ export function registerPadUi(hooks: PadUiHooks): void {
 
 export function initInputs(opts: { toggleView: () => void }): void {
   YawExpoPreference.hydrate(YawExpoPreference.browserStore());
+  StickModePreference.hydrate(StickModePreference.browserStore());
   initKeyboard(opts);
   initVirtualJoystick();
   initGamepad();
   initCalibration(() => readGamepadSnapshot());
   initBle();
   registerBleConnectedChecker(() => bleState.connected);
+  initDisconnectPause();
 }
 
 function handlePadButtons(
@@ -68,13 +74,37 @@ function handlePadButtons(
   }
 }
 
+const pauseSwitch = new PauseSwitch();
+const START_BUTTON = 9;
+const NO_PAD = { connected: false, axes: [], buttons: [] } as const;
+
+/**
+ * 通道對應設定的暫停開關／按鈕。暫停中也要讀（才能撥回來繼續），所以不受選單接管與 manualLocked 限制；
+ * 能不能暫停交給 core/pause（多人賽、倒數中不會暫停）。
+ */
+function tickPauseSwitch(): void {
+  const binding = gamepadState.connected ? gamepadConfig.pause : null;
+  // START（按鈕 9）由 ui/padUi 處理；存檔被手改成 9 時不要再切一次，否則一按等於沒按
+  const usable = binding && !(binding.kind === 'button' && binding.index === START_BUTTON) ? binding : null;
+  const edge = pauseSwitch.next(usable, usable ? readGamepadSnapshot() : NO_PAD);
+  if (!edge) return;
+  const act = PauseSwitch.decide(edge, { paused: flags.paused, pausable: isPausable() });
+  if (act === 'pause') pauseGame();
+  else if (act === 'resume') resumeGame();
+}
+
 /** 每 tick：輪詢實體搖桿 + 校正精靈取樣 + 選單導覽 / 飛行按鍵 */
 export function tickInputDevices(manualLocked: boolean): void {
   pollGamepad();
   tickCalibration();
   // 校正中也要跑選單層：它看到校正進行中會收起底部提示，避免蓋住精靈按鈕。
   padUi.tick();
-  if (calibration.active) return;
+  if (calibration.active) {
+    // 校正時撥開關是在測試，不算；結束後以當下位置為起點
+    pauseSwitch.reset();
+    return;
+  }
+  tickPauseSwitch();
   const uiCapturing = padUi.isCapturing();
 
   if (!uiCapturing && !manualLocked) {

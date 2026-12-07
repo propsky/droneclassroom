@@ -6,15 +6,17 @@ import {
   setMapDetail,
   listenMapRow,
   toggleMapReverse,
-  applyMapMode2,
+  applyMapModePreset,
+  setMapStickMode,
   startMapGuide,
-  clearMapArm,
+  clearMapRow,
   setMapDeadzone,
   beginMapEndpoints,
   finishMapEndpoints,
   type ChannelRowId,
 } from '../input/calibration';
 import { YawExpoPreference } from '../input/yawExpoPref';
+import { StickModePreference } from '../input/stickMode';
 
 type MapView = CoreEventMap['calib-map'];
 
@@ -49,6 +51,11 @@ function renderRows(view: MapView): void {
   for (const row of view.rows) {
     const el = host.querySelector<HTMLElement>(`[data-row="${row.id}"]`);
     if (!el) continue;
+    const hint = el.querySelector<HTMLElement>('.map-hint');
+    if (hint) {
+      hint.textContent = row.hint;
+      hint.hidden = !row.hint;
+    }
     const device = el.querySelector('.map-device');
     const radio = el.querySelector<HTMLElement>('.map-radio');
     if (device) device.textContent = row.deviceLabel;
@@ -67,6 +74,7 @@ function renderRows(view: MapView): void {
     if (assign) assign.textContent = row.listening ? '在聽…' : '指定';
     const rev = el.querySelector<HTMLButtonElement>('.map-rev');
     if (rev) {
+      rev.hidden = !row.canReverse;
       rev.textContent = row.reversed ? '反向 開' : '反向';
       rev.classList.toggle('on', row.reversed);
       rev.setAttribute('aria-pressed', row.reversed ? 'true' : 'false');
@@ -88,6 +96,10 @@ function buildRow(id: string): HTMLElement {
   const name = document.createElement('span');
   name.className = 'map-name';
   name.textContent = labelOf(id);
+  const hint = document.createElement('small');
+  hint.className = 'map-hint';
+  hint.hidden = true;
+  name.append(hint);
   const source = document.createElement('span');
   source.className = 'map-source';
   const device = document.createElement('b');
@@ -119,7 +131,7 @@ function buildRow(id: string): HTMLElement {
   clear.className = 'map-clear';
   clear.textContent = '清除';
   clear.hidden = true;
-  clear.addEventListener('click', () => clearMapArm());
+  clear.addEventListener('click', () => clearMapRow(id as ChannelRowId));
   const endBtn = document.createElement('button');
   endBtn.type = 'button';
   endBtn.className = 'map-ends';
@@ -141,6 +153,7 @@ function labelOf(id: string): string {
     pitch: '俯仰',
     roll: '橫滾',
     arm: '解鎖',
+    pause: '暫停',
     takeoff: '起飛',
     land: '降落',
     reset: '重置',
@@ -179,6 +192,9 @@ function render(view: MapView): void {
     missing.textContent = view.missingAxesNote ?? '';
   }
   setText('map-hat', view.hatNote);
+  const mode = $('map-stick-mode') as HTMLSelectElement | null;
+  if (mode && document.activeElement !== mode) mode.value = String(view.stickMode);
+  setText('map-mode-apply', `套用 Mode ${view.stickMode} 預設`);
   renderRows(view);
   if (view.detail === 'pro') renderRaw(view);
   const dz = $('map-dz') as HTMLInputElement | null;
@@ -198,7 +214,10 @@ export function initCalibrationOverlay(): void {
 
   $('map-simple')?.addEventListener('click', () => setMapDetail('simple'));
   $('map-pro')?.addEventListener('click', () => setMapDetail('pro'));
-  $('map-mode2')?.addEventListener('click', () => applyMapMode2());
+  $('map-mode-apply')?.addEventListener('click', () => applyMapModePreset());
+  $('map-stick-mode')?.addEventListener('change', (event) => {
+    setMapStickMode(StickModePreference.parse((event.target as HTMLSelectElement).value));
+  });
   $('map-guide')?.addEventListener('click', () => startMapGuide());
   $('calib-cancel')?.addEventListener('click', () => endCalibration(false));
   $('calib-save')?.addEventListener('click', () => endCalibration(true));
