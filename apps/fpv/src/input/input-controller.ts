@@ -1,6 +1,6 @@
 import { t } from '../i18n/i18n';
 import { ArmGate, type GateState } from './arm-gate';
-import { MAX_DEADZONE, withChannel, type AxisCal, type Profile } from './profile';
+import { MAX_DEADZONE, validateProfile, withChannel, type AxisCal, type ModeSwitch, type Profile } from './profile';
 import type { ProfileStore } from './profile-store';
 import { RateMeter, type RateReading } from './rate-meter';
 import { toControlFrame } from './to-control-frame';
@@ -104,7 +104,10 @@ export class InputController {
 
   saveCalibration(): void {
     if (!this.wizard) return;
-    this.apply(this.wizard.profile());
+    const fresh = this.wizard.profile();
+    const keep = this.profile?.modeSwitch; // CREAFLY：重新校正不弄丟模式開關（還合法的話）
+    const merged = keep ? validateProfile({ ...fresh, modeSwitch: keep }) : fresh;
+    this.apply(typeof merged === 'string' ? fresh : merged);
     this.wizard = null;
     if (this.selected) this.onCalibration?.('saved', this.selected);
   }
@@ -119,6 +122,15 @@ export class InputController {
   setDeadzone(value: number): void {
     if (!this.profile) return;
     this.apply({ ...this.profile, deadzone: Math.max(0, Math.min(MAX_DEADZONE, value)) });
+  }
+
+  /** CREAFLY：指派／取消飛控模式開關。 */
+  setModeSwitch(sw: ModeSwitch | null): void {
+    if (!this.profile) return;
+    const { modeSwitch: _old, ...rest } = this.profile;
+    const next = validateProfile(sw ? { ...rest, modeSwitch: sw } : rest);
+    if (typeof next === 'string') throw new Error(t('input.editFailed', { name: 'mode switch', reason: next }));
+    this.apply(next);
   }
 
   clearCalibration(): void {

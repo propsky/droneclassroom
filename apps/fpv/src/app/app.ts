@@ -158,7 +158,7 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
   const flightMode = createFlightModeControl(choice.skill && choice.skill.level >= 2 ? 'acro' : prefs.flightMode, (m) => savePrefs({ flightMode: m }));
   createLayoutControl(storage);
   createLangControl(storage, () => session.log.all.length > 0);
-  const pause = createPauseControl(display, () => nextAttempt(), !!choice.skill && !startsAtOnce(location.search)); // P key + radio pause / reset; a maneuver waits for ▶
+  const pause = createPauseControl(display, () => nextAttempt(), !!choice.skill && !startsAtOnce(location.search), (m) => flightMode.set(m)); // P key + radio pause / reset; a maneuver waits for ▶
   const sound = createSoundDriver(storage, notice);
   let controllerWasReady = false;
   // CREAFLY：鍵盤操作、還沒解鎖時按 Space＝解鎖並開始（選了招式會先停著等 ▶／P，學生常卡在這裡按了沒反應）。

@@ -102,7 +102,7 @@ describe('radio controls at run time', () => {
     expect(c.update(raw({}), p).reset).toBe(false);
     expect(c.update(raw({ resetSwitch: true }), p).reset).toBe(true);
     expect(c.update(raw({ resetSwitch: true }), p).reset).toBe(false);
-    expect(c.update(null, p)).toEqual({ pause: null, reset: false }); // e.g. wizard open
+    expect(c.update(null, p)).toEqual({ pause: null, reset: false, mode: null }); // e.g. wizard open
     expect(c.update(raw({ resetSwitch: true }), p).reset).toBe(false); // state was forgotten
   });
 });

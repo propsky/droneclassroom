@@ -1,7 +1,10 @@
 import { displayName } from '../input/device-model';
 import { t, tOr } from '../i18n/i18n';
 import type { InputController, InputSnapshot } from '../input/input-controller';
-import { MAX_DEADZONE, type ArmBinding } from '../input/profile';
+import { DEFAULT_SWITCH_MODES, MAX_DEADZONE, type ArmBinding, type ModeSwitch } from '../input/profile';
+import { switchPosition } from '../input/to-control-frame';
+import { FLIGHT_MODES, type FlightMode } from '../fc/level';
+import { flightModeName } from './mode-difficulty';
 import { SLOW_INTERVAL_MS } from '../input/rate-meter';
 import { STICK_CHANNELS } from '../input/types';
 import { byId, guarded, h, setText } from './dom';
@@ -42,6 +45,21 @@ export function createControllerPanel(input: InputController) {
   deadzone.addEventListener('change', () => run(() => input.setDeadzone(Number(deadzone.value))));
   const msg = h('div', { class: 'msg' });
 
+  // CREAFLY：飛控模式三段開關（下／中／上各一種模式），像 Betaflight 的 Modes 分頁
+  let profileSwitch: ModeSwitch | null = null;
+  const swAxis = h('select', { onchange: () => run(() => input.setModeSwitch(swAxis.value === '' ? null : { index: Number(swAxis.value), modes: profileSwitch?.modes ?? [...DEFAULT_SWITCH_MODES] })) });
+  const swModes = [0, 1, 2].map((pos) => {
+    const sel = h('select', { onchange: () => {
+      if (!profileSwitch) return;
+      const modes = [...profileSwitch.modes] as ModeSwitch['modes'];
+      modes[pos] = sel.value as FlightMode;
+      run(() => input.setModeSwitch({ ...profileSwitch!, modes }));
+    } }, ...FLIGHT_MODES.map((m) => h('option', { value: m }, flightModeName(m))));
+    return sel;
+  });
+  const swRows = (['ctrl.swLow', 'ctrl.swMid', 'ctrl.swHigh'] as const).map((key, pos) => h('label', { class: 'sw-pos' }, `${t(key)} `, swModes[pos]!));
+  const swNote = h('div', { class: 'muted' }, t('ctrl.swNote'));
+
   const selects = Object.fromEntries(STICK_CHANNELS.map((n) => [n, h('select')])) as Record<string, HTMLSelectElement>;
   const inverts = Object.fromEntries(STICK_CHANNELS.map((n) => [n, h('input', { type: 'checkbox' })])) as Record<string, HTMLInputElement>;
   for (const n of STICK_CHANNELS) {
@@ -54,6 +72,7 @@ export function createControllerPanel(input: InputController) {
     h('div', {}, h('h2', {}, t('ctrl.title')), device, h('div', {}, `${t('ctrl.status')} `, conn), h('div', {}, `${t('ctrl.rate')} `, rate), h('div', {}, `${t('axis.arm')} `, armInfo), h('div', {}, bindInfo), h('div', {}, calibrate, ' ', clear), borrowRow),
     h('div', { class: 'raw' }, h('h2', {}, t('ctrl.raw')), axes, buttons),
     h('div', {}, h('h2', {}, t('ctrl.mapping')), mapping, h('label', {}, `${t('ctrl.deadzone')} `, deadzone)),
+    h('div', { class: 'mode-switch' }, h('h2', {}, t('ctrl.modeSwitch')), h('label', {}, `${t('ctrl.swAxis')} `, swAxis), ...swRows, swNote),
   );
   byId('messages').append(msg); // always visible, whatever settings tab is open
 
@@ -91,6 +110,27 @@ export function createControllerPanel(input: InputController) {
       if (cal && document.activeElement !== selects[n]) selects[n]!.value = String(cal.index);
       if (cal) inverts[n]!.checked = cal.inverted;
     }
+    // 模式開關：只列不是搖桿的軸；目前撥在哪一段就標亮
+    profileSwitch = snap.profile?.modeSwitch ?? null;
+    const prof = snap.profile;
+    const sticks = prof ? [...STICK_CHANNELS.map((n) => prof.channels[n].index), ...[prof.arm, prof.pause, prof.reset].flatMap((x) => (x?.kind === 'axis' ? [x.index] : []))] : []; // 搖桿和解鎖／暫停／重來用掉的軸不列
+    const free = Array.from({ length: axisCount }, (_, i) => i).filter((i) => !sticks.includes(i));
+    const swKey = `${free.join(',')}`;
+    if (swAxis.dataset.key !== swKey) {
+      swAxis.dataset.key = swKey;
+      swAxis.replaceChildren(h('option', { value: '' }, t('ctrl.unbound')), ...free.map((i) => h('option', { value: i }, `axis ${i}`)));
+    }
+    swAxis.disabled = !snap.profile;
+    if (document.activeElement !== swAxis) swAxis.value = profileSwitch ? String(profileSwitch.index) : '';
+    let pos: number | null = null;
+    if (profileSwitch && raw && snap.profile) {
+      try { pos = switchPosition(raw, profileSwitch, snap.profile); } catch { pos = null; }
+    }
+    swModes.forEach((sel, i) => {
+      sel.disabled = !profileSwitch;
+      if (profileSwitch && document.activeElement !== sel) sel.value = profileSwitch.modes[i]!;
+      swRows[i]!.classList.toggle('on', pos === i);
+    });
     deadzone.disabled = !snap.profile;
     if (snap.profile && document.activeElement !== deadzone) deadzone.value = String(snap.profile.deadzone);
 

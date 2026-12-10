@@ -419,4 +419,10 @@ export const ZH_UI = {
   'set.limitType.scale': "等比縮小（Scale）",
   'set.limitType.clip': "截斷（Clip）",
   'set.demoTuned': "招式示範和判定是照「Betaflight 預設」加線性油門調的；用現在這組設定，有些招式的示範會飛不完。練招式先切回預設（或換到第 1 組設定檔），自由飛行再用自己的手感。",
+  'ctrl.modeSwitch': "飛控模式開關",
+  'ctrl.swAxis': "撥桿",
+  'ctrl.swLow': "下",
+  'ctrl.swMid': "中",
+  'ctrl.swHigh': "上",
+  'ctrl.swNote': "像 Betaflight 的 Modes：選一個撥桿（撥一下，看上面哪一軸在動），下／中／上各切到一種模式；目前撥到的那段會亮框。兩段開關只會用到下和上。",
 } as const;

@@ -419,4 +419,10 @@ export const JA_UI: UiTable = {
   'set.limitType.scale': "Scale",
   'set.limitType.clip': "Clip",
   'set.demoTuned': "Trick demos and judging are tuned on Betaflight default rates with a linear throttle; with these settings some demos will not finish. Switch back to the default (or profile 1) for tricks, and use your own feel for free flight.",
+  'ctrl.modeSwitch': "Flight mode switch",
+  'ctrl.swAxis': "Switch",
+  'ctrl.swLow': "Low",
+  'ctrl.swMid': "Mid",
+  'ctrl.swHigh': "High",
+  'ctrl.swNote': "Like Betaflight Modes: pick a switch (flip it and watch which axis moves above); low / mid / high each select a mode, and the current position is outlined. A two-position switch only uses low and high.",
 };

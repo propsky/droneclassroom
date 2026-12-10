@@ -1,4 +1,5 @@
 import { STICK_CHANNELS, type StickChannel } from './types';
+import { FLIGHT_MODES, type FlightMode } from '../fc/level';
 
 export const PROFILE_VERSION = 1;
 export const MIN_RANGE = 0.5; // raw units; smaller travel means the axis was not really moved
@@ -22,6 +23,15 @@ export interface AxisRange {
   max: number;
 }
 
+/** CREAFLY：飛控模式三段開關（像 Betaflight 的 Modes 分頁）：撥桿在下／中／上各切到一種模式。 */
+export interface ModeSwitch {
+  index: number; // 原始軸（不能是搖桿那四軸）
+  modes: [FlightMode, FlightMode, FlightMode]; // 下、中、上
+}
+
+/** 新指派時的預設：自穩／半自穩／手動（Betaflight 常見的三段）。 */
+export const DEFAULT_SWITCH_MODES: ModeSwitch['modes'] = ['angle', 'horizon', 'acro'];
+
 export interface Profile {
   version: typeof PROFILE_VERSION;
   deviceId: string;
@@ -31,6 +41,7 @@ export interface Profile {
   pause?: ArmBinding; // optional radio control for pause (switch = hold, button = toggle)
   reset?: ArmBinding; // optional radio control for reset (fires when it turns on)
   deadzone: number; // 0..MAX_DEADZONE, not applied to throttle
+  modeSwitch?: ModeSwitch; // CREAFLY：optional flight-mode switch
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -91,6 +102,14 @@ export function validateProfile(value: unknown): Profile | string {
     const clash = bound.find(([, other]) => sameInput(other, b));
     if (clash) return `${name} uses the same input as ${clash[0]}`;
     bound.push([name, b]);
+  }
+  if (value.modeSwitch !== undefined) {
+    const m = value.modeSwitch;
+    if (!isObj(m) || !isIndex(m.index)) return 'modeSwitch: invalid axis';
+    if (!Array.isArray(m.modes) || m.modes.length !== 3 || !m.modes.every((x) => (FLIGHT_MODES as readonly unknown[]).includes(x))) return 'modeSwitch: invalid modes';
+    if (indices.includes(m.index)) return 'modeSwitch uses a stick axis';
+    const clash = bound.find(([, other]) => other.kind === 'axis' && other.index === m.index);
+    if (clash) return `modeSwitch uses the same input as ${clash[0]}`;
   }
   return value as unknown as Profile;
 }

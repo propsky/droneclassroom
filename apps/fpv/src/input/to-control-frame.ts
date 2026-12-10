@@ -1,4 +1,5 @@
-import type { ArmBinding, AxisCal, Profile } from './profile';
+import { MIN_RANGE, type ArmBinding, type AxisCal, type ModeSwitch, type Profile } from './profile';
+import type { FlightMode } from '../fc/level';
 import type { ControlFrame, RawSample } from './types';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -10,6 +11,20 @@ function rawAxis(raw: RawSample, index: number): number {
   }
   return value;
 }
+
+/**
+ * CREAFLY：模式開關在第幾段（0 下、1 中、2 上）。用校正時記下的這軸行程切三等分；
+ * 校正時沒撥過它（行程太小）就當 −1..1（多數遙控器的 USB 搖桿模式就是這樣送撥桿的）。
+ */
+export function switchPosition(raw: RawSample, sw: ModeSwitch, profile: Pick<Profile, 'axisRanges'>): 0 | 1 | 2 {
+  const value = rawAxis(raw, sw.index);
+  const r = profile.axisRanges[sw.index];
+  const [lo, hi] = r && r.max - r.min >= MIN_RANGE ? [r.min, r.max] : [-1, 1];
+  const x = (value - lo) / (hi - lo);
+  return x < 1 / 3 ? 0 : x > 2 / 3 ? 2 : 1;
+}
+
+export const switchMode = (raw: RawSample, sw: ModeSwitch, profile: Pick<Profile, 'axisRanges'>): FlightMode => sw.modes[switchPosition(raw, sw, profile)];
 
 /** Centred axis → -1..1 using separate scales below and above the centre. */
 export function centredAxis(value: number, cal: AxisCal, deadzone: number): number {

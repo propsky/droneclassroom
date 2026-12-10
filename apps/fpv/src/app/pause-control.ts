@@ -2,6 +2,7 @@ import { RadioControls } from '../input/radio-controls';
 import type { Display } from './display';
 import type { InputSnapshot } from '../input/input-controller';
 import { isTyping } from '../ui/dom';
+import type { FlightMode } from '../fc/level';
 
 export interface PauseControl {
   readonly paused: boolean;
@@ -18,7 +19,7 @@ export interface PauseControl {
  * controls). During a replay, pause plays/pauses the replay instead. A pause only freezes time —
  * arm state and settings are untouched. `startPaused`: wait for ▶ / P before the first frame runs.
  */
-export function createPauseControl(display: Display, reset: () => void, startPaused = false): PauseControl {
+export function createPauseControl(display: Display, reset: () => void, startPaused = false, onMode: (m: FlightMode) => void = () => {}): PauseControl {
   let paused = startPaused;
   const toggle = () => {
     if (display.playback) display.playback.togglePlay();
@@ -44,6 +45,7 @@ export function createPauseControl(display: Display, reset: () => void, startPau
       if (cmd.pause && 'toggle' in cmd.pause) toggle();
       else if (cmd.pause) set(cmd.pause.set);
       if (cmd.reset) reset();
+      if (cmd.mode) onMode(cmd.mode); // CREAFLY：遙控器的模式開關
     },
   };
 }

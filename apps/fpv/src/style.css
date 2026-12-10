@@ -247,3 +247,8 @@ dialog.cal-prompt .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-c
 /* CREAFLY：控制設定的一鍵起點與即時讀數 */
 .settings .preset-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .settings .live-readout { font-variant-numeric: tabular-nums; min-height: 1.2em; max-width: 260px; }
+/* CREAFLY：飛控模式開關，目前撥到的那段標亮 */
+.mode-switch { display: flex; flex-direction: column; gap: 4px; }
+.mode-switch .sw-pos { padding: 1px 4px; border-radius: 4px; border: 1px solid transparent; }
+.mode-switch .sw-pos.on { border-color: var(--accent); }
+.mode-switch .muted { max-width: 240px; }

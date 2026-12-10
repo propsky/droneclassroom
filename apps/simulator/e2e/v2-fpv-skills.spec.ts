@@ -151,3 +151,43 @@ test('接上遙控器（假的 getGamepads）：顯示已連線、跳出「尚�
   await expect(page.locator('dialog[open] h2', { hasText: '遙控器校正' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('遙控器的飛控模式開關：撥到下／中／上，標題列的飛控模式跟著切（自穩／半自穩／手動）', async ({ page }) => {
+  const errors = watchErrors(page);
+  const id = 'Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)';
+  await page.addInitScript((deviceId) => {
+    const w = window as unknown as { __sw: number };
+    w.__sw = -1;
+    const cal = (index: number) => ({ index, min: -1, center: 0, max: 1, inverted: false });
+    const profile = {
+      version: 1, deviceId, deadzone: 0.02,
+      axisRanges: Array.from({ length: 8 }, () => ({ min: -1, center: 0, max: 1 })),
+      channels: { throttle: cal(0), yaw: cal(1), pitch: cal(2), roll: cal(3) },
+      arm: { kind: 'axis', index: 4, threshold: 0, onAbove: true },
+      modeSwitch: { index: 5, modes: ['angle', 'horizon', 'acro'] },
+    };
+    localStorage.setItem(`fpv-trainer.profile:${deviceId}`, JSON.stringify(profile));
+    localStorage.setItem('fpv-trainer.last-device', deviceId);
+    localStorage.setItem('fpv-trainer.profile-index', JSON.stringify([deviceId]));
+    let t = 0;
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [{
+        id: deviceId, index: 0, connected: true, mapping: '', timestamp: (t += 1),
+        axes: [-1, 0, 0, 0, -1, w.__sw, -1, -1], // 油門收到底、沒解鎖
+        buttons: Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 })),
+      }, null, null, null],
+    });
+  }, id);
+  await page.goto(`${V2}?lang=zh-TW&start=1`);
+  const mode = page.locator('#flight-mode');
+  await expect(mode).toHaveValue('angle');
+  for (const [v, m] of [[0, 'horizon'], [1, 'acro'], [-1, 'angle']] as const) {
+    await page.evaluate((x) => ((window as unknown as { __sw: number }).__sw = x), v);
+    await expect(mode).toHaveValue(m);
+  }
+  await page.locator('#tabs button[data-tab="controller"]').click();
+  await expect(page.locator('.mode-switch')).toContainText('飛控模式開關');
+  await expect(page.locator('.mode-switch .sw-pos.on')).toContainText('下');
+  expect(errors).toEqual([]);
+});
