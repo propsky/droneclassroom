@@ -436,6 +436,10 @@ export const JA_UI: UiTable = {
   'set.batteryCells': "Cells",
   'set.batteryCapacity': "Capacity",
   'set.batteryNote': "Off is the original unlimited battery. On: voltage drops as you use it and sags under punch, so thrust drops; the OSD shows voltage and mAh used, blinks red under 3.5 V per cell and tells you to land. R starts over with a full pack. Only when you fly; demos always use a full pack, and trick thresholds assume one.",
+  'set.physics': "Flight physics",
+  'set.physics.teaching': "Teaching (original feel)",
+  'set.physics.realistic': "Realistic (4 motors + PID + prop wash)",
+  'set.physicsNote': "Teaching: the craft rotates almost exactly as the sticks ask; easiest to learn on. Realistic flies like a real quad: the flight controller's PID loop spins four motors at different speeds to turn the craft, motors take time to spin up, so response is a little softer and yaw slower than roll; a bit more thrust near the ground, less the faster you fly, and dropping straight into your own wash costs thrust and shakes the craft (prop wash / vortex ring). Changing it restarts. Demos and trick thresholds are tuned on the teaching model.",
   'osd.cell': "cell",
   'osd.batLand': "LAND",
 };

@@ -14,6 +14,7 @@ import { isAssisted } from '../fc/assisted';
 import { maxThrustN } from '../config/drone';
 import type { Command } from '../physics/step';
 import { RATE_BODY, type FlightModel } from '../physics/flight-model';
+import { quadThrust } from '../physics/quad';
 import { NEUTRAL, type InputTimeline } from './input-timeline';
 import type { FlightSample } from './sample';
 
@@ -73,7 +74,7 @@ export class FlightSim {
         this.state = this.state.crashed // CREAFLY：墜毀後是殘骸：掉下來、停住、翻龜
           ? wreckStep(this.state, input, this.config.drone, this.config.arena, STEP_MS / 1000, this.time)
           : (this.config.flight ?? RATE_BODY).step(this.state, cmd, this.config.drone, this.config.arena, undefined, air, this.time);
-        if (this.battery && this.config.battery) this.battery = batteryStep(this.battery, this.config.battery, this.state.crashed ? 0 : cmd.thrust, this.config.drone, STEP_MS / 1000);
+        if (this.battery && this.config.battery) this.battery = batteryStep(this.battery, this.config.battery, this.state.crashed ? 0 : (quadThrust(this.state) ?? cmd.thrust), this.config.drone, STEP_MS / 1000);
         const r = pilotRates(this.state.omega);
         const dt = STEP_MS / 1000;
         this.rotation = { roll: this.rotation.roll + r.roll * dt, pitch: this.rotation.pitch + r.pitch * dt, yaw: this.rotation.yaw + r.yaw * dt };
@@ -123,7 +124,7 @@ export class FlightSim {
       input,
       rateTarget: scale(cmd.rateTarget, 1 / DEG),
       state: this.state,
-      thrust: this.held ? 0 : cmd.thrust,
+      thrust: this.held ? 0 : (quadThrust(this.state) ?? cmd.thrust), // CREAFLY：擬真模型＝四顆馬達實際推力
       rotation: this.rotation,
       phase: 'free',
       ...(this.battery && this.config.battery && { battery: batteryReading(this.battery, this.config.battery) }),

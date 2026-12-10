@@ -1,5 +1,6 @@
 import { IDENTITY, type Quat } from '../math/quat';
 import { vec3, type Vec3 } from '../math/vec3';
+import type { QuadState } from './quad';
 
 export interface DroneState {
   pos: Vec3; // m, centre of the craft
@@ -11,6 +12,8 @@ export interface DroneState {
   crashReason: string | null;
   /** CREAFLY：殘骸停住、擺正後看過一次上鎖：再解鎖就恢復（見 physics/wreck.ts） */
   rearm?: boolean;
+  /** CREAFLY：擬真模型的馬達與 PID 狀態（原作模型沒有；見 physics/quad.ts） */
+  quad?: QuadState;
 }
 
 export function restingAt(point: Vec3, radius: number, q: Quat = IDENTITY): DroneState {

@@ -12,6 +12,8 @@ export const STEP_MS = 2; // fixed physics step (spec: ≤ 4 ms)
 export interface Command {
   rateTarget: Vec3; // rad/s, body frame
   thrust: number; // N, along body +Y
+  /** CREAFLY：解鎖與否（擬真模型要分「解鎖但油門零＝怠速」和「上鎖＝停轉」；沒給就看推力） */
+  armed?: boolean;
 }
 
 /** One fixed step of rigid-body flight (thrust along body up, drag through the air, gravity). Pure: same inputs give the same output. */

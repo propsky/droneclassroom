@@ -1,4 +1,4 @@
-import { activeDrone, WIND_SPEEDS, type UserSettings } from '../config/settings';
+import { activeDrone, PHYSICS_IDS, WIND_SPEEDS, type PhysicsId, type UserSettings } from '../config/settings';
 import { setupOf, type DroneSetup } from '../config/drone-setup';
 import { t } from '../i18n/i18n';
 import { WIND_FROM, type WindFrom } from '../physics/wind';
@@ -35,6 +35,10 @@ export function createCraftSettings(apply: (next: UserSettings) => void): { node
   const capacity = h('select', { onchange: () => apply({ ...settings, battery: { ...settings.battery, capacityMah: Number(capacity.value) } }) },
     ...BATTERY_CAPACITIES.map((n) => h('option', { value: String(n) }, `${n} mAh`)));
 
+  // CREAFLY：飛行物理
+  const physics = h('select', { onchange: () => apply({ ...settings, physics: physics.value as PhysicsId }) },
+    ...PHYSICS_IDS.map((id) => h('option', { value: id }, t(`set.physics.${id}`))));
+
   const nodes = [
     h('div', {}, h('h2', {}, t('set.drone')), ...FIELDS.map((f) => h('label', {}, `${t(`drone.${f.key}`)} `, inputs[f.key])), reset, derived,
       h('p', { class: 'muted' }, t('set.droneNote'))),
@@ -42,6 +46,7 @@ export function createCraftSettings(apply: (next: UserSettings) => void): { node
       h('label', {}, gust, ` ${t('set.windGust')}`), h('p', { class: 'muted' }, t('set.windNote'))),
     h('div', {}, h('h2', {}, t('set.battery')), h('label', {}, batOn, ` ${t('set.batteryOn')}`), h('label', {}, `${t('set.batteryCells')} `, cells),
       h('label', {}, `${t('set.batteryCapacity')} `, capacity), h('p', { class: 'muted' }, t('set.batteryNote'))),
+    h('div', {}, h('h2', {}, t('set.physics')), h('label', {}, physics), h('p', { class: 'muted' }, t('set.physicsNote'))),
   ];
   const render = (s: UserSettings) => {
     settings = s;
@@ -57,6 +62,7 @@ export function createCraftSettings(apply: (next: UserSettings) => void): { node
     cells.value = String(s.battery.cells);
     capacity.value = String(s.battery.capacityMah);
     cells.disabled = capacity.disabled = !s.battery.enabled;
+    physics.value = s.physics;
   };
   return { nodes, render };
 }

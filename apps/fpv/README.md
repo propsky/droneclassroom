@@ -17,6 +17,7 @@
 > - 遙控器分頁加「飛控模式開關」（像 Betaflight 的 Modes）：指定一個撥桿，下／中／上各切到一種模式（預設 自穩／半自穩／手動），目前撥到的那段亮框；開關換段時（含一開始）標題列的飛控模式跟著切，重新校正會保留（`src/input/profile.ts` 的 `modeSwitch`、`src/input/radio-controls.ts`，測試 `tests/mode-switch.test.ts`、e2e「飛控模式開關」）。
 > - 墜毀之後（`src/physics/wreck.ts`）：原版墜毀就定格在撞到的地方（撞樹會掛在半空）。現在殘骸照重力掉下來（沿樹冠、鼓面滑），停成正面朝上或翻倒。正面朝上：上鎖再解鎖就恢復、可以再起飛；翻倒：翻龜（Betaflight flip over after crash）——開翻龜（鍵盤 T、遙控器分頁可指派翻龜開關）、解鎖、右搖桿往要翻的方向推，翻正後上鎖再解鎖。墜毀畫面在殘骸停住後縮成上方橫幅並提示下一步；自由飛行翻正後的起飛是新的一筆紀錄。招式的判定不變（墜毀仍是失敗）。測試：`tests/wreck.test.ts`（含整段 Session 流程）。
 > - 擬真電池（`src/physics/battery.ts`，控制設定分頁勾選，預設關）：LiPo 4S／6S、850–1800 mAh。推油門時電池內阻讓電壓往下掉，電壓越低推力越弱（推力約與電壓平方成正比）；用掉的 mAh 照電流累計，越飛越沒力。OSD 左上顯示總電壓、每顆電壓、已用 mAh，每顆低於 3.5 V 或剩不到 20% 就閃紅「該降落」。只套用在自己飛，示範和判定不受影響。測試：`tests/battery.test.ts`。
+> - 擬真飛行物理（`src/physics/quad.ts`，控制設定「飛行物理」選擬真，預設教學＝原作）：原作的角速度直接一階追目標；擬真模型照真的四軸算——角速度 PID（含 iterm_relax）→ 力矩 → X 型混控（airmode：推不出來先移油門再縮力矩）→ 四顆馬達（加速 25 ms、減速 40 ms，解鎖怠速 2%）→ 剛體方程（含陀螺效應）；空氣有地面效應、前飛槳卸載（極速約 115 km/h，原作約 138）、平移升力、垂直往下掉進自己氣流的渦環／槳洗（推力掉、機身抖；抖動用固定頻率正弦，同樣輸入同樣輸出）。滾轉 670°/s 約 100 ms 到 90%（原作約 70 ms）、不超調；偏航比滾轉慢。馬達與 PID 狀態放在 `DroneState.quad`，`Command.armed` 分開怠速與停轉；樣本的推力與電池電流改用四顆馬達實際推力。只套用在自己飛，示範和判定照原作模型（照示範的桿量在擬真模型下 63 招有 33 招仍會過）。測試：`tests/quad.test.ts`。
 > - 左上加「← CREAFLY」：內嵌時（`?embed=1`）通知模擬器關掉 V2，直接開時回上一層；開發伺服器固定 5176、base `/v2/`。
 > - 產生 `public/skills.json`（能飛的 63 招、繁中名稱與說明；`src/skills/manifest.ts`），給模擬器的選單用；`tests/skills-manifest.test.ts` 檢查它和目錄一致（`UPDATE_MANIFEST=1 pnpm test` 重新產生）。
 > - 飛行模型接縫 `src/physics/flight-model.ts`（`SimConfig.flight`，預設原作模型），之後接四馬達／擬真模型用。

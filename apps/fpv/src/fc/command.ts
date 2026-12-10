@@ -19,8 +19,9 @@ export interface FcSettings {
  * Disarmed = no thrust. `memory` is what the assisted modes hold (spot, height); pass back the returned one.
  */
 export function command(frame: ControlFrame, fc: FcSettings, drone: DroneSpec, s: DroneState, memory: AssistMemory = NO_HOLD): Command & { memory: AssistMemory } {
-  if (isAssisted(frame.mode)) return assistedCommand(frame, frame.mode, s, drone, fc.rates, memory);
+  if (isAssisted(frame.mode)) return { ...assistedCommand(frame, frame.mode, s, drone, fc.rates, memory), armed: frame.arm };
   return {
+    armed: frame.arm,
     rateTarget: frame.mode === 'acro' ? rateTarget(frame, fc.rates) : levelRates(frame, s.q, fc.rates, frame.mode),
     thrust: frame.arm ? thrustN(drone, throttleCurve(frame.throttle, fc.throttle)) : 0,
     memory: NO_HOLD,

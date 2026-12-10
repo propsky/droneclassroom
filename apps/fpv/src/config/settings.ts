@@ -6,6 +6,8 @@ import type { FcSettings } from '../fc/command';
 import { BETAFLIGHT_DEFAULT, LINEAR_PHASE2, rateProfileProblem, type AxisRates, type RateProfile } from '../fc/rates';
 import { DEFAULT_THROTTLE, throttleProblem, type ThrottleSettings } from '../fc/throttle';
 import { BATTERY_CAPACITIES, BATTERY_CELLS, DEFAULT_BATTERY, type BatterySpec } from '../physics/battery';
+import type { FlightModel } from '../physics/flight-model';
+import { QUAD } from '../physics/quad';
 
 export const SETTINGS_VERSION = 2;
 export const PROFILE_SLOTS = 3;
@@ -25,7 +27,15 @@ export interface UserSettings {
   drone: DroneSetup | null; // null = the default 5" craft (exactly; tricks are tuned on it)
   wind: Wind; // on the open field when you fly (demos fly in still air; indoors there is none)
   battery: BatterySettings; // CREAFLY：擬真電池（預設關）
+  physics: PhysicsId; // CREAFLY：飛行物理（預設原作的教學模型）
 }
+
+/** CREAFLY：飛行物理。teaching＝原作（角速度直接追目標）；realistic＝四馬達、PID、槳洗（physics/quad.ts）。 */
+export const PHYSICS_IDS = ['teaching', 'realistic'] as const;
+export type PhysicsId = (typeof PHYSICS_IDS)[number];
+
+/** 飛行用的模型（教學模型是 undefined＝FlightSim 的預設）。 */
+export const activeFlight = (s: UserSettings): FlightModel | undefined => (s.physics === 'realistic' ? QUAD : undefined);
 
 /** CREAFLY：擬真電池設定；關著時是原作的無限電量。 */
 export interface BatterySettings extends BatterySpec {
@@ -44,6 +54,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   drone: null,
   wind: { speed: 1, from: 'head', gust: false }, // light air (Beaufort 1)
   battery: { enabled: false, ...DEFAULT_BATTERY },
+  physics: 'teaching',
 };
 
 export const activeFc = (s: UserSettings): FcSettings => ({ rates: s.rateProfiles[s.activeProfile]!, throttle: s.throttle });
@@ -126,7 +137,9 @@ export function validateSettings(input: unknown): UserSettings | string {
   const b = isObj(v.battery) ? v.battery : DEFAULT_SETTINGS.battery; // 之前存的設定沒有電池：關
   const battery: BatterySettings = { enabled: b.enabled === true, cells: num(b.cells), capacityMah: num(b.capacityMah) };
   if (!(BATTERY_CELLS as readonly number[]).includes(battery.cells) || !(BATTERY_CAPACITIES as readonly number[]).includes(battery.capacityMah)) return t('settings.battery');
-  return { version: SETTINGS_VERSION, rateProfiles: profiles, activeProfile: active, throttle, camera, drone, wind, battery };
+  const physics = (v.physics ?? 'teaching') as PhysicsId; // 之前存的設定沒有這欄：教學模型
+  if (!PHYSICS_IDS.includes(physics)) return t('settings.physics');
+  return { version: SETTINGS_VERSION, rateProfiles: profiles, activeProfile: active, throttle, camera, drone, wind, battery, physics };
 }
 
 export const exportSettings = (s: UserSettings): string => JSON.stringify(s, null, 2);
