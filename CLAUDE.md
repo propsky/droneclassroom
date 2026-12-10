@@ -34,7 +34,7 @@ Tests: Vitest in `packages/shared`, `apps/simulator` (`src/**/*.test.ts`, pure `
 | `apps/simulator` | `@creafly/simulator` | Student client: Babylon.js 8 + Vite + TS |
 | `apps/teacher` | `@creafly/teacher` | Teacher dashboard + level editor (Vite + TS, no framework); served at `/teacher/` |
 | `apps/admin` | `@creafly/admin` | Platform admin panel (accounts, licence expiry; Vite + TS, dev :5175); served at `/admin/` |
-| `apps/fpv` | `@creafly/fpv` | V2「FPV 動作教練」：完整移植 AdisonStudio/fpv-trainer（MIT，Three.js + Vite 8 + TS 7，自帶工具鏈）；served at `/v2/`, dev :5176。和其他 app 完全分開，改動限於 README 開頭列的幾項 |
+| `apps/fpv` | `@creafly/fpv` | V2「FPV 動作教練」：移植 AdisonStudio/fpv-trainer（MIT；畫面改寫成 Babylon.js，Vite 8 + TS 7 自帶工具鏈）；served at `/v2/`（dev :5176 base `/v2/`，模擬器 dev 也代理 `/v2/`），從選關選單的 V2 分頁在同一頁 iframe 打開。架構與擬真路線圖：`docs/v2-fpv.md`；改動限於 README 開頭列的幾項 |
 | `apps/api` | `@creafly/api` | FastAPI + uv backend (REST + WS). PostgreSQL via SQLAlchemy 2 + Alembic is optional: without `DATABASE_URL` it runs fully in-memory (guest / classroom LAN mode) |
 | `packages/shared` | `@creafly/shared` | Level schema, WS protocol types, pure math — **zero runtime deps, keep it that way** |
 | `legacy/` | — | Old Three.js single-file app, still runnable; do not evolve it, only fix critical classroom bugs |

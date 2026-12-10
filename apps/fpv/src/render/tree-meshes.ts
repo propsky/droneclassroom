@@ -1,6 +1,6 @@
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Color3, Matrix, Mesh, MultiMaterial, PBRMaterial, Quaternion, TransformNode, Vector3, VertexData, CreateCylinderVertexData, type Material, type Scene } from '@babylonjs/core';
 import type { Tree } from '../physics/obstacles';
+import { cloneGeo, flatShaded, fromVertexData, hsl, linear, lit, mapPositions, merge, computeNormals, toHsl, toMesh, type Geo } from './bjs';
 import { loadMaps, TEXTURES } from './texture-assets';
 import { aspectOf, ASPECTS, broadleafCards, coniferCards, type Aspect } from './tree-leaves';
 
@@ -24,40 +24,35 @@ export const mixedShape = (t: Tree): TreeShape => (hash01(t.x, t.z) < 0.5 ? 'con
 const TRUNK_TOP: Record<TreeShape, number> = { conifer: 0.3, broadleaf: 0.5 };
 
 /** Vertex shade 0.55 (bottom) – 1 (top) over [lo, hi]: crowns darken underneath (multiplies the instance colour). */
-function shaded(g: THREE.BufferGeometry, lo: number, hi: number): THREE.BufferGeometry {
-  const flat = g.index ? g.toNonIndexed() : g;
-  const pos = flat.getAttribute('position');
-  const c: number[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const v = 0.55 + 0.45 * Math.min(1, Math.max(0, (pos.getY(i) - lo) / (hi - lo)));
-    c.push(v, v, v);
+function shaded(g: Geo, lo: number, hi: number): Geo {
+  g.colors = [];
+  for (let i = 1; i < g.positions.length; i += 3) {
+    const v = 0.55 + 0.45 * Math.min(1, Math.max(0, (g.positions[i]! - lo) / (hi - lo)));
+    g.colors.push(v, v, v, 1);
   }
-  flat.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-  return flat;
-}
-
-/** Pulls each vertex in by up to `amount` of its distance from the axis; the same position moves the same way, so seams stay closed. */
-function roughen(g: THREE.BufferGeometry, amount: number): THREE.BufferGeometry {
-  const pos = g.getAttribute('position');
-  for (let i = 0; i < pos.count; i++) {
-    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
-    const k = 1 - amount * hash01(Math.round(x * 1000) + y * 7.1, Math.round(z * 1000) - y * 3.3);
-    pos.setXYZ(i, x * k, y, z * k);
-  }
-  g.computeVertexNormals();
   return g;
 }
 
+/** Pulls each vertex in by up to `amount` of its distance from the axis; the same position moves the same way, so seams stay closed. */
+function roughen(g: Geo, amount: number): Geo {
+  return mapPositions(g, (x, y, z) => {
+    const k = 1 - amount * hash01(Math.round(x * 1000) + y * 7.1, Math.round(z * 1000) - y * 3.3);
+    return [x * k, y, z * k];
+  });
+}
+
+const rotY = (g: Geo, a: number) => mapPositions(g, (x, y, z) => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)]);
+
 /** Four stacked, rough cone tiers from 0.2 to 1 (a spruce / pine). */
-function coniferCrown(): THREE.BufferGeometry {
+function coniferCrown(): Geo {
   const tiers = [0, 1, 2, 3].map((k) => {
     const [base, tall, radius] = [0.2 + k * 0.18, 0.34 - k * 0.03, 1 - k * 0.2];
-    const g = new THREE.ConeGeometry(radius, tall, 9, 1);
-    g.rotateY(k * 0.7);
-    g.translate(0, base + tall / 2, 0);
+    const g = fromVertexData(VertexData.CreateCylinder({ height: tall, diameterTop: 0, diameterBottom: 2 * radius, tessellation: 9, subdivisions: 1 }));
+    rotY(g, k * 0.7);
+    mapPositions(g, (x, y, z) => [x, y + base + tall / 2, z]);
     return shaded(g, base, base + tall);
   });
-  return roughen(mergeGeometries(tiers), 0.12);
+  return flatShaded(roughen(merge(tiers), 0.12));
 }
 
 /** Broadleaf crown blobs: centre x, y, z, half width, half height (unit space). */
@@ -71,20 +66,26 @@ const BLOBS: readonly [number, number, number, number, number][] = [
 ];
 
 /** Overlapping rough blobs from ~0.23 to 1 (an oak / poplar when tall). */
-function broadleafCrown(): THREE.BufferGeometry {
+function broadleafCrown(): Geo {
   const parts = BLOBS.map(([x, y, z, w, h]) => {
-    const g = new THREE.IcosahedronGeometry(1, 1);
-    g.scale(w, h, w);
-    g.translate(x, y, z);
+    const g = fromVertexData(VertexData.CreateIcoSphere({ radius: 1, subdivisions: 2, flat: false }));
+    mapPositions(g, (px, py, pz) => [px * w + x, py * h + y, pz * w + z]);
     return shaded(g, 0.23, 1);
   });
-  return roughen(mergeGeometries(parts), 0.1);
+  return flatShaded(roughen(merge(parts), 0.1));
 }
 
-const CROWN: Record<TreeShape, THREE.BufferGeometry> = { conifer: coniferCrown(), broadleaf: broadleafCrown() };
-const TRUNK = new THREE.CylinderGeometry(0.75, 1, 1, 7, 1, true).translate(0, 0.5, 0);
-const crownMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-const trunkMat = new THREE.MeshLambertMaterial({ color: '#6b4a2b', side: THREE.DoubleSide });
+let crowns: Record<TreeShape, Geo> | null = null;
+/** 兩種樹冠的單位幾何（第一次用到才建，之後共用）。 */
+export function crownGeometry(kind: TreeShape): Geo {
+  crowns ??= { conifer: coniferCrown(), broadleaf: broadleafCrown() };
+  return crowns[kind];
+}
+
+const trunkGeometry = (): Geo => {
+  const g = fromVertexData(CreateCylinderVertexData({ height: 1, diameterTop: 1.5, diameterBottom: 2, tessellation: 7, cap: Mesh.NO_CAP }));
+  return mapPositions(g, (x, y, z) => [x, y + 0.5, z]);
+};
 
 /**
  * 'plain': faceted crowns in each tree's own colour (the coloured landmarks, the far ring).
@@ -93,83 +94,118 @@ const trunkMat = new THREE.MeshLambertMaterial({ color: '#6b4a2b', side: THREE.D
 export type TreeLook = 'plain' | 'leafy';
 
 const CORE: Record<TreeShape, number> = { conifer: 0.6, broadleaf: 0.9 }; // the shade inside, as a share of the crown's radius
-const leafyCache = new Map<string, THREE.BufferGeometry>();
+const leafyCache = new Map<string, Geo>();
 
 /** A leafy crown for trees about `aspect` (height ÷ canopy) tall: group 0 the core, group 1 the leaf cards. */
-export function leafyCrown(kind: TreeShape, aspect: Aspect): THREE.BufferGeometry {
+export function leafyCrown(kind: TreeShape, aspect: Aspect): Geo {
   const key = `${kind}:${aspect}`;
   let g = leafyCache.get(key);
   if (!g) {
-    const core = CROWN[kind].clone().scale(CORE[kind], 1, CORE[kind]);
+    const core = mapPositions(cloneGeo(crownGeometry(kind)), (x, y, z) => [x * CORE[kind], y, z * CORE[kind]]);
+    computeNormals(core); // 縮放後法向量要重算；仍是平面著色（頂點不共用）
     const cards = kind === 'conifer' ? coniferCards(aspect) : broadleafCards(BLOBS, aspect);
-    g = mergeGeometries([core, cards], true);
+    g = merge([core, cards], true);
     leafyCache.set(key, g);
   }
   return g;
 }
 
-let leafMats: [THREE.Material, Record<TreeShape, THREE.Material>] | null = null;
-/** Core and leaf-card materials, made (and the leaf images loaded) on first use; cards stay hidden until their images arrive. */
-function leafyMaterials(): [THREE.Material, Record<TreeShape, THREE.Material>] {
-  if (leafMats) return leafMats;
-  const core = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: '#3d6428' }); // dark: gaps between leaves read as shade
-  const leaves = (maps: { color: string; opacity: string }) => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, alphaTest: 0.5, visible: false }); // cards carry both faces
-    loadMaps(maps.color, [maps.opacity], (color, opacity) => {
-      mat.map = color;
-      mat.alphaMap = opacity!;
-      mat.visible = true;
-      mat.needsUpdate = true;
-    });
-    return mat;
-  };
-  leafMats = [core, { conifer: leaves(TEXTURES.spruce), broadleaf: leaves(TEXTURES.oak) }];
-  return leafMats;
+/** Leafy trees keep their hue but lighten (the leaf photo is already green), each a little different. Linear colour. */
+function leafTint(t: Tree): Color3 {
+  const c = toHsl(linear(t.color)); // 原作在線性色彩空間做 HSL
+  return hsl(c.h, c.s * 0.6, 0.72 + 0.2 * hash01(t.x * 3, t.z * 3));
 }
 
-/** Leafy trees keep their hue but lighten (the leaf photo is already green), each a little different. */
-function leafTint(t: Tree, out: THREE.Color): THREE.Color {
-  const hsl = out.set(t.color).getHSL({ h: 0, s: 0, l: 0 });
-  return out.setHSL(hsl.h, hsl.s * 0.6, 0.72 + 0.2 * hash01(t.x * 3, t.z * 3));
+/** 一組實例：同一種樹冠（與長寬比）的所有樹。matrices 每 16 個數一棵，版面與 Three.js 的 elements 相同（平移在 12–14）。 */
+export interface TreeSet {
+  name: 'trunks' | TreeShape;
+  aspect: Aspect | null;
+  trees: Tree[];
+  matrices: Float32Array;
+  colors: Float32Array | null; // 線性 RGBA
+}
+
+const instanceMatrix = (t: Tree, sx: number, sy: number, out: Float32Array, i: number) => {
+  const turn = Quaternion.RotationAxis(Vector3.Up(), hash01(t.z, t.x) * Math.PI * 2);
+  Matrix.Compose(new Vector3(sx, sy, sx), turn, new Vector3(t.x, 0, t.z)).copyToArray(out, i * 16);
+};
+
+/** 樹的實例資料（不建網格；單元測試直接驗）。 */
+export function treeLayout(trees: readonly Tree[], shape: (t: Tree) => TreeShape = mixedShape, look: TreeLook = 'plain'): TreeSet[] {
+  const trunks = new Float32Array(trees.length * 16);
+  trees.forEach((t, i) => {
+    const r = Math.min(0.35, 0.2 + t.height * 0.004); // within the 0.35 m collision trunk
+    instanceMatrix(t, r, t.height * TRUNK_TOP[shape(t)], trunks, i);
+  });
+  const sets: TreeSet[] = [{ name: 'trunks', aspect: null, trees: [...trees], matrices: trunks, colors: null }];
+  const groups = (['conifer', 'broadleaf'] as const).flatMap((kind) => (look === 'plain'
+    ? [{ kind, aspect: null as Aspect | null, mine: trees.filter((t) => shape(t) === kind) }]
+    : ASPECTS.map((aspect) => ({ kind, aspect: aspect as Aspect | null, mine: trees.filter((t) => shape(t) === kind && aspectOf(t.height, t.canopy) === aspect) }))));
+  for (const { kind, aspect, mine } of groups) {
+    if (mine.length === 0) continue;
+    const matrices = new Float32Array(mine.length * 16);
+    const colors = new Float32Array(mine.length * 4);
+    mine.forEach((t, i) => {
+      instanceMatrix(t, t.canopy, t.height, matrices, i);
+      const c = aspect === null ? linear(t.color) : leafTint(t);
+      colors.set([c.r, c.g, c.b, 1], i * 4);
+    });
+    sets.push({ name: kind, aspect, trees: mine, matrices, colors });
+  }
+  return sets;
+}
+
+interface TreeMaterials { crown: Material; trunk: Material; core: Material; leaves: Record<TreeShape, PBRMaterial> }
+let mats: TreeMaterials | null = null;
+function materials(scene: Scene): TreeMaterials {
+  if (mats && mats.crown.getScene() === scene) return mats;
+  const leaves = (maps: { color: string; opacity: string }) => {
+    const m = lit(scene, 'leaves', { roughness: 0.75 });
+    m.alpha = 0; // 圖片載入前先藏起來（原作 visible: false）
+    m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    m.backFaceCulling = true;
+    loadMaps(scene, maps.color, [maps.opacity], (color, opacity) => {
+      opacity!.getAlphaFromRGB = true;
+      m.albedoTexture = color;
+      m.opacityTexture = opacity!;
+      m.alpha = 1;
+      m.alphaCutOff = 0.5;
+      m.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST;
+    });
+    return m;
+  };
+  mats = {
+    crown: lit(scene, 'crown', { roughness: 0.9 }),
+    trunk: lit(scene, 'trunk', { color: '#6b4a2b', doubleSided: true, roughness: 0.95 }),
+    core: lit(scene, 'leafy-core', { color: '#3d6428', roughness: 0.9 }), // dark: gaps between leaves read as shade
+    leaves: { conifer: leaves(TEXTURES.spruce), broadleaf: leaves(TEXTURES.oak) },
+  };
+  return mats;
 }
 
 /** Trunks (one mesh) and crowns (one mesh per shape, and per aspect when leafy), coloured per tree; `shape` picks each tree's kind. */
-export function buildTrees(trees: readonly Tree[], shape: (t: Tree) => TreeShape = mixedShape, look: TreeLook = 'plain'): THREE.Group {
-  const group = new THREE.Group();
-  const m = new THREE.Matrix4();
-  const turn = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  const at = new THREE.Vector3();
-  const size = new THREE.Vector3();
-  const color = new THREE.Color();
-  const place = (t: Tree) => {
-    turn.setFromAxisAngle(up, hash01(t.z, t.x) * Math.PI * 2);
-    at.set(t.x, 0, t.z);
-  };
-  const trunks = new THREE.InstancedMesh(TRUNK, trunkMat, trees.length);
-  trees.forEach((t, i) => {
-    place(t);
-    const r = Math.min(0.35, 0.2 + t.height * 0.004); // within the 0.35 m collision trunk
-    trunks.setMatrixAt(i, m.compose(at, turn, size.set(r, t.height * TRUNK_TOP[shape(t)], r)));
-  });
-  trunks.name = 'trunks';
-  group.add(trunks);
-  type CrownSet = { kind: TreeShape; aspect: Aspect | null; mine: Tree[] };
-  const sets = (['conifer', 'broadleaf'] as const).flatMap((kind): CrownSet[] => (look === 'plain'
-    ? [{ kind, aspect: null, mine: trees.filter((t) => shape(t) === kind) }]
-    : ASPECTS.map((aspect) => ({ kind, aspect, mine: trees.filter((t) => shape(t) === kind && aspectOf(t.height, t.canopy) === aspect) }))));
-  for (const { kind, aspect, mine } of sets) {
-    if (mine.length === 0) continue;
-    const [geometry, material] = aspect === null ? [CROWN[kind], crownMat] : [leafyCrown(kind, aspect), [leafyMaterials()[0], leafyMaterials()[1][kind]]];
-    const crowns = new THREE.InstancedMesh(geometry, material, mine.length);
-    mine.forEach((t, i) => {
-      place(t);
-      crowns.setMatrixAt(i, m.compose(at, turn, size.set(t.canopy, t.height, t.canopy)));
-      crowns.setColorAt(i, aspect === null ? color.set(t.color) : leafTint(t, color));
-    });
-    crowns.name = kind;
-    crowns.userData.aspect = aspect;
-    group.add(crowns);
+export function buildTrees(scene: Scene, trees: readonly Tree[], shape: (t: Tree) => TreeShape = mixedShape, look: TreeLook = 'plain'): { root: TransformNode; meshes: Mesh[] } {
+  const root = new TransformNode('trees', scene);
+  const m = materials(scene);
+  const meshes: Mesh[] = [];
+  for (const set of treeLayout(trees, shape, look)) {
+    let mesh: Mesh;
+    if (set.name === 'trunks') {
+      mesh = toMesh('trunks', trunkGeometry(), scene);
+      mesh.material = m.trunk;
+    } else if (set.aspect === null) {
+      mesh = toMesh(set.name, crownGeometry(set.name), scene);
+      mesh.material = m.crown;
+    } else {
+      mesh = toMesh(`${set.name}-${set.aspect}`, leafyCrown(set.name, set.aspect), scene, { keepWinding: true });
+      const multi = new MultiMaterial(`leafy-${set.name}`, scene);
+      multi.subMaterials.push(m.core, m.leaves[set.name]);
+      mesh.material = multi;
+    }
+    mesh.thinInstanceSetBuffer('matrix', set.matrices, 16, true);
+    if (set.colors) mesh.thinInstanceSetBuffer('color', set.colors, 4, true);
+    mesh.parent = root;
+    meshes.push(mesh);
   }
-  return group;
+  return { root, meshes };
 }

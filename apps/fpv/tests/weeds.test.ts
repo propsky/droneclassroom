@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three';
 import { nearestCopy, WeedField, WEEDS } from '../src/render/weeds';
 import { fieldGround } from '../src/render/weed-ground';
 import { FIGURE8, HILL, ROAD, roadDistance, terrainTop, TUNNEL, worldOf } from '../src/physics/figure8';
 
 /** Ground positions (x, z) of the weeds currently drawn. */
 function shown(f: WeedField): string[] {
-  const m = new THREE.Matrix4();
   const out: string[] = [];
-  for (let i = 0; i < f.mesh.count; i++) {
-    f.mesh.getMatrixAt(i, m);
-    const e = m.elements; // a hidden weed has zero scale (decompose would report 1)
+  for (let i = 0; i < f.count; i++) {
+    const e = f.matrices.subarray(i * 16, i * 16 + 16); // a hidden weed has zero scale
     if (Math.hypot(e[0]!, e[1]!, e[2]!) > 0) out.push(`${e[12]!.toFixed(3)},${e[14]!.toFixed(3)}`);
   }
   return out;
@@ -58,11 +55,9 @@ describe('weeds around the craft', () => {
     expect(top.y).toBeGreaterThan(HILL.height - 1);
     const hill = new WeedField({ x: 1000, z: 1000 }, ground);
     hill.follow(top);
-    const m = new THREE.Matrix4();
     let onSlope = 0;
-    for (let i = 0; i < hill.mesh.count; i++) {
-      hill.mesh.getMatrixAt(i, m);
-      const e = m.elements;
+    for (let i = 0; i < hill.count; i++) {
+      const e = hill.matrices.subarray(i * 16, i * 16 + 16);
       if (Math.hypot(e[0]!, e[1]!, e[2]!) === 0) continue;
       expect(e[13]).toBeCloseTo(terrainTop(e[12]!, e[14]!), 4);
       if (e[13]! > 1) onSlope++;

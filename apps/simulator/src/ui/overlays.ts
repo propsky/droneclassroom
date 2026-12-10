@@ -30,7 +30,8 @@ import { togglePause, resumeGame } from '../core/pause';
 import { GameSession } from '../core/session';
 import { goHome } from '../core/physics';
 import { iconHtml, mountIcons } from './icons';
-import { buildV2Section, currentV2Url } from './v2Entry';
+import { buildV2List, loadV2Skills, readV2Progress, type V2Level } from './v2Entry';
+import { closeV2, onV2Toggle, openV2 } from './v2Overlay';
 import { StudentAccountForm, type AccountMode } from './studentAccountForm';
 import { ProgressClassChoice } from './progressClassChoice';
 
@@ -968,7 +969,10 @@ export function initOverlays(): void {
       if (ic) ic.innerHTML = iconHtml(locked ? 'lock' : 'map');
       toggle.title = locked ? '老師已鎖定關卡選擇' : '選擇關卡';
     }
-    if (locked) closeLevelMenu();
+    if (locked) {
+      closeLevelMenu();
+      closeV2(); // 老師鎖關卡：人在 V2 也回到老師指定的關卡
+    }
   });
   // 已完成勾勾（帳號模式）：progress_sync 下發或 complete_ack 本地併入 → 重畫所有關卡按鈕的標記
   const applyProgressMarks = (): void => {
@@ -1042,15 +1046,7 @@ export function initOverlays(): void {
     } else {
       levels.forEach((level) => holder.appendChild(makeBtn(level)));
     }
-    // V2：FPV 動作教練（獨立網頁，開新分頁；不動現有關卡與進度）。老師鎖關卡時一樣不能開
-    buildV2Section(() => {
-      if (levelLocked) {
-        toast('🔒 老師已鎖定關卡，無法自行切換', 'warning');
-        return;
-      }
-      closeLevelMenu();
-      window.open(currentV2Url(), '_blank', 'noopener');
-    }).forEach((el) => holder.appendChild(el));
+    void renderV2List();
     applyProgressMarks(); // progress_sync 比關卡資料早到（帳號模式剛連上）→ 建完選單補畫勾勾
     applyEntitlementMarks();
   });
@@ -1068,6 +1064,54 @@ export function initOverlays(): void {
   const closeLevelMenu = (): void => {
     $('level-selector')?.classList.remove('open');
   };
+  // V2：FPV 動作教練（選單第二個分頁；同一頁全螢幕打開，不動現有關卡與進度）。老師鎖關卡時一樣不能開
+  let v2Levels: V2Level[] | null = null;
+  const openV2Skill = (skill: string | null): void => {
+    if (levelLocked) {
+      toast('🔒 老師已鎖定關卡，無法自行切換', 'warning');
+      return;
+    }
+    closeLevelMenu();
+    openV2(skill);
+  };
+  const drawV2List = (): void => {
+    const holder = $('level-v2-btns');
+    if (!holder) return;
+    const sided = new Set((v2Levels ?? []).flatMap((l) => l.skills.filter((x) => x.sides).map((x) => x.id)));
+    holder.replaceChildren(...buildV2List(v2Levels, readV2Progress(sided), openV2Skill));
+  };
+  const renderV2List = async (): Promise<void> => {
+    drawV2List();
+    v2Levels = (await loadV2Skills()) ?? v2Levels;
+    drawV2List();
+  };
+  const showLevelTab = (tab: 'v1' | 'v2'): void => {
+    const v2 = tab === 'v2';
+    $('level-tab-v1')?.classList.toggle('active', !v2);
+    $('level-tab-v2')?.classList.toggle('active', v2);
+    $('level-tab-v1')?.setAttribute('aria-selected', String(!v2));
+    $('level-tab-v2')?.setAttribute('aria-selected', String(v2));
+    const v1Holder = $('level-selector-btns');
+    const v2Holder = $('level-v2-btns');
+    if (v1Holder) v1Holder.hidden = v2;
+    if (v2Holder) v2Holder.hidden = !v2;
+    if (v2 && !v2Levels) void renderV2List(); // 上次沒載到（離線）→ 再試
+  };
+  $('level-tab-v1')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showLevelTab('v1');
+  });
+  $('level-tab-v2')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showLevelTab('v2');
+  });
+  // V2 在 iframe 裡寫進度：同網域的 storage 事件會通知這一頁；關掉 V2 時也重畫一次
+  window.addEventListener('storage', (e) => {
+    if (e.key === null || e.key === 'fpv-trainer.progress') drawV2List();
+  });
+  onV2Toggle((open) => {
+    if (!open) drawV2List();
+  });
   $('level-menu-toggle')?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (levelLocked) {

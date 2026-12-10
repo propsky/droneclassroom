@@ -132,6 +132,12 @@ function ensureVoices(): MotorVoices | null {
   return state.voices;
 }
 
+/** 立刻靜音（例如 V2 全螢幕打開、主迴圈停下時）；下一次 tickMotorSound 會依狀態再出聲。 */
+export function silenceMotorSound(): void {
+  state.voices?.silence();
+  state.prev = null;
+}
+
 /** 每張畫面：用位移推出飛機怎麼動，平滑後混成四顆馬達。 */
 export function tickMotorSound(nowMs: number): void {
   if (!state.enabled) return;

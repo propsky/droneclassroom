@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import { Texture, type PBRMaterial, type Scene } from '@babylonjs/core';
+import { lit, type Geo } from './bjs';
 import { grassTexture } from './textures';
 import { loadMaps, TEXTURES } from './texture-assets';
 
@@ -18,28 +19,25 @@ export function groundShade(x: number, z: number): [number, number, number] {
 }
 
 /** Gives a ground geometry (world coordinates, y up) texture coordinates in world metres and the patch colours. */
-export function paintGround(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const pos = g.getAttribute('position');
-  const uv: number[] = [];
-  const color: number[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const [x, z] = [pos.getX(i), pos.getZ(i)];
-    uv.push(x / GROUND_TILE, -z / GROUND_TILE);
-    color.push(...groundShade(x, z));
+export function paintGround(g: Geo): Geo {
+  g.uvs = [];
+  g.colors = [];
+  for (let i = 0; i < g.positions.length; i += 3) {
+    const [x, z] = [g.positions[i]!, g.positions[i + 2]!];
+    g.uvs.push(x / GROUND_TILE, -z / GROUND_TILE);
+    g.colors.push(...groundShade(x, z), 1);
   }
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
   return g;
 }
 
 /** The field's ground (flat field and hill share it): photo grass with its normal map once loaded, the drawn grass until then. */
-export function groundMaterial(): THREE.MeshLambertMaterial {
-  const mat = new THREE.MeshLambertMaterial({ map: grassTexture(1), vertexColors: true, side: THREE.DoubleSide });
-  loadMaps(TEXTURES.grass.color, [TEXTURES.grass.normal], (color, normal) => {
-    for (const t of [color, normal!]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    mat.map = color;
-    mat.normalMap = normal!;
-    mat.needsUpdate = true;
+export function groundMaterial(scene: Scene): PBRMaterial {
+  const mat = lit(scene, 'ground', { map: grassTexture(scene, 1), roughness: 0.95, doubleSided: true });
+  loadMaps(scene, TEXTURES.grass.color, [TEXTURES.grass.normal], (color, normal) => {
+    for (const t of [color, normal!]) t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+    mat.albedoTexture = color;
+    mat.bumpTexture = normal!;
+    mat.invertNormalMapY = true; // ambientCG 的 GL 法線圖（+Y 綠色朝上），Babylon 預設是 DirectX 慣例
   });
   return mat;
 }

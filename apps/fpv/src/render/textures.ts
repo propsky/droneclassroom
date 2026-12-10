@@ -1,6 +1,6 @@
-import * as THREE from 'three';
+import { DynamicTexture, Texture, type Scene } from '@babylonjs/core';
 
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+export function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -9,31 +9,39 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   return [c, ctx];
 }
 
-function finish(c: HTMLCanvasElement, repeat?: [number, number]): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  if (repeat) {
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(...repeat);
+export interface CanvasTexOptions {
+  repeat?: [number, number];
+  nearest?: boolean;
+  clampU?: boolean;
+  mipmaps?: boolean;
+}
+
+/** 畫布 → 貼圖（sRGB；畫布上方 = 貼圖 v = 1，和原作 Three.js CanvasTexture 相同）。 */
+export function canvasTexture(scene: Scene, name: string, c: HTMLCanvasElement, o: CanvasTexOptions = {}): DynamicTexture {
+  const tex = new DynamicTexture(name, c, scene, o.mipmaps ?? true, o.nearest ? Texture.NEAREST_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE);
+  tex.update(true);
+  tex.anisotropicFilteringLevel = 8;
+  tex.wrapU = o.clampU ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  if (o.repeat) {
+    tex.uScale = o.repeat[0];
+    tex.vScale = o.repeat[1];
   }
   return tex;
 }
 
 /** Wall B: grey/white horizontal stripes, one stripe per metre. */
-export function stripeTexture(heightM: number): THREE.CanvasTexture {
+export function stripeTexture(scene: Scene, heightM: number): DynamicTexture {
   const [c, ctx] = canvas(4, 2);
   ctx.fillStyle = '#e9e9e6';
   ctx.fillRect(0, 0, 4, 1);
   ctx.fillStyle = '#9a9da0';
   ctx.fillRect(0, 1, 4, 1);
-  const tex = finish(c, [1, heightM / 2]); // one period = 2 m
-  tex.magFilter = THREE.NearestFilter;
-  return tex;
+  return canvasTexture(scene, 'stripes', c, { repeat: [1, heightM / 2], nearest: true, mipmaps: false }); // one period = 2 m
 }
 
 /** Gym floor: wood tone, 5 m grid and simple court lines. Canvas x → world X, canvas y → world Z. */
-export function floorTexture(widthM: number, depthM: number, gridM: number): THREE.CanvasTexture {
+export function floorTexture(scene: Scene, widthM: number, depthM: number, gridM: number): DynamicTexture {
   const ppm = 40;
   const [c, ctx] = canvas(widthM * ppm, depthM * ppm);
   ctx.fillStyle = '#b88a57';
@@ -58,7 +66,7 @@ export function floorTexture(widthM: number, depthM: number, gridM: number): THR
     const dir = end === inset ? 1 : -1;
     ctx.strokeRect(c.width / 2 - 3 * ppm, Math.min(end, end + dir * 6 * ppm), 6 * ppm, 6 * ppm);
   }
-  return finish(c);
+  return canvasTexture(scene, 'gym-floor', c);
 }
 
 function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number): void {
@@ -69,7 +77,7 @@ function line(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number,
 }
 
 /** Takeoff pad: dark square, white border, arrow pointing to canvas top (= world −Z, forward). */
-export function padTexture(): THREE.CanvasTexture {
+export function padTexture(scene: Scene): DynamicTexture {
   const [c, ctx] = canvas(256, 256);
   ctx.fillStyle = '#2b2f36';
   ctx.fillRect(0, 0, 256, 256);
@@ -87,11 +95,11 @@ export function padTexture(): THREE.CanvasTexture {
   ctx.lineTo(56, 120);
   ctx.closePath();
   ctx.fill();
-  return finish(c);
+  return canvasTexture(scene, 'pad', c);
 }
 
 /** Tileable grass noise; deterministic so screenshots are repeatable. */
-export function grassTexture(repeat: number): THREE.CanvasTexture {
+export function grassTexture(scene: Scene, repeat: number): DynamicTexture {
   const [c, ctx] = canvas(128, 128);
   let seed = 7;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -102,5 +110,5 @@ export function grassTexture(repeat: number): THREE.CanvasTexture {
     ctx.fillStyle = `rgba(${g - 50},${g},${g - 80},0.5)`;
     ctx.fillRect(Math.floor(rand() * 128), Math.floor(rand() * 128), 2, 2);
   }
-  return finish(c, [repeat, repeat]);
+  return canvasTexture(scene, 'grass-drawn', c, { repeat: [repeat, repeat] });
 }

@@ -29,6 +29,9 @@ export default defineConfig(({ mode }) => {
         // REST（學生帳號登入等）：同網域（API_BASE=''）時代理到本機後端，與部署行為一致
         '/auth': { target: 'http://localhost:3000' },
         '/api': { target: 'http://localhost:3000' },
+        // V2（apps/fpv）：開發時另一個 Vite（5176，base /v2/）。轉過來後和正式站一樣同網域，
+        // 選關選單才能把 V2 內嵌在同一頁、讀 /v2/skills.json 與 V2 的進度。ws：V2 的 HMR
+        '/v2/': { target: 'http://localhost:5176', ws: true },
       },
     },
     build: {

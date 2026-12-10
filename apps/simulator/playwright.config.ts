@@ -57,11 +57,11 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
-    // V2：FPV 動作教練（apps/fpv，選關選單最下面開新分頁）
+    // V2：FPV 動作教練（apps/fpv，base /v2/；模擬器的開發伺服器把 /v2/ 轉過來，選關選單在同一頁打開）
     {
       command: 'pnpm --filter @creafly/fpv dev',
       cwd: rootDir,
-      url: 'http://localhost:5176',
+      url: 'http://localhost:5176/v2/',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

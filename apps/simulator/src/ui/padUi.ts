@@ -175,7 +175,8 @@ function resolveScene(): Scene {
     return {
       id: 'levels',
       capture: true,
-      items: qAll('#level-selector-btns .level-btn:not(.entitlement-locked)'),
+      // 分頁鈕＋目前分頁（課程關卡／V2）裡的關卡鈕；隱藏的分頁被 actionable 濾掉
+      items: qAll('.level-menu-panel .level-tab, .level-menu-panel .level-btn:not(.entitlement-locked)'),
       columns: 1,
       hint: '↕ 選關  ·  A 進入  ·  B 關閉',
       onCancel: closeLevelMenu,

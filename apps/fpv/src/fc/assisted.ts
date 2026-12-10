@@ -2,7 +2,7 @@ import { GRAVITY, maxThrustN, type DroneSpec } from '../config/drone';
 import type { ControlFrame } from '../input/types';
 import { rotate } from '../math/quat';
 import { DEG, vec3 } from '../math/vec3';
-import type { Command } from '../physics/step';
+import { STEP_MS, type Command } from '../physics/step';
 import type { DroneState } from '../physics/state';
 import { attitudeDeg, LEVEL_GAIN } from './level';
 import { maxRate, type RateProfile } from './rates';
@@ -41,22 +41,37 @@ export const ASSIST = {
   climbGain: 4, // 1/s, climb-rate error → vertical acceleration
   altitudeGain: 1.5, // 1/s, height error → climb rate back
   captureSpeed: 0.5, // m/s, below this a released stick takes the current spot / height as the hold point
+  headingGain: 5, // 1/s，CREAFLY：機頭偏離鎖定方向時拉回（rad 誤差 → rad/s）
 } as const;
 
 /** What the flight controller remembers between steps: the spot (P) and height (P, A) it holds. */
 export interface AssistMemory {
   spot: { x: number; z: number } | null;
   height: number | null;
+  /** CREAFLY：飛控鎖定的機頭方向（地面單位向量）；搖桿速度以它為座標，偏航桿只轉動它。 */
+  nose?: { x: number; z: number } | null;
 }
-export const NO_HOLD: AssistMemory = { spot: null, height: null };
+export const NO_HOLD: AssistMemory = { spot: null, height: null, nose: null };
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** Stick past the deadband, rescaled to -1..1. */
 const live = (v: number) => (Math.abs(v) <= ASSIST.deadband ? 0 : (v - Math.sign(v) * ASSIST.deadband) / (1 - ASSIST.deadband));
 
-/** Nose direction on the ground (unit, world XZ) and the matching right-hand direction. */
+/**
+ * Nose direction on the ground (unit, world XZ) and the matching right-hand direction.
+ * CREAFLY：原作把機頭向量直接投影到地面；機身大角度側傾時一點點俯仰就讓投影大幅轉向。改為先用
+ * 最短弧把機身扶正（機身上方轉回世界上方）再取機頭，只留下偏航。
+ */
 function heading(s: DroneState): { fx: number; fz: number; rx: number; rz: number } {
-  const f = rotate(s.q, vec3(0, 0, -1));
+  const nose = rotate(s.q, vec3(0, 0, -1));
+  const u = rotate(s.q, vec3(0, 1, 0));
+  let f = nose;
+  if (u.y > -0.9) {
+    // 把 u 轉到 +Y 的最短弧套在機頭上：f' = f·u.y + c×f + c(c·f)/(1+u.y)，c = u × ŷ = (-u.z, 0, u.x)
+    const [cx, cz] = [-u.z, u.x];
+    const cf = (cx * nose.x + cz * nose.z) / (1 + u.y);
+    f = vec3(nose.x * u.y - cz * nose.y + cx * cf, 0, nose.z * u.y + cx * nose.y + cz * cf);
+  }
   const n = Math.hypot(f.x, f.z) || 1;
   const [fx, fz] = [f.x / n, f.z / n];
   return { fx, fz, rx: -fz, rz: fx };
@@ -75,8 +90,10 @@ function vertical(frame: ControlFrame, s: DroneState, held: number | null): { vy
  * P mode: ground-speed target from the sticks, or back to the held spot; returns the wanted acceleration:
  * the speed error plus the push that cancels the craft's own drag at the target speed (feed-forward).
  */
-function positioning(frame: ControlFrame, s: DroneState, drone: DroneSpec, held: AssistMemory['spot'], top: number): { ax: number; az: number; spot: AssistMemory['spot'] } {
-  const h = heading(s);
+function positioning(frame: ControlFrame, s: DroneState, drone: DroneSpec, held: AssistMemory['spot'], top: number, nose: { x: number; z: number }): { ax: number; az: number; spot: AssistMemory['spot'] } {
+  // CREAFLY：速度座標用飛控鎖定的機頭方向，不用當下量到的機頭。原作用當下機頭：大傾角時機頭被俯仰
+  // 帶著轉 → 同樣的對地速度看起來變成前後誤差 → 更多俯仰 → 轉更多，按住左右就前後來回甩。
+  const h = { fx: nose.x, fz: nose.z, rx: -nose.z, rz: nose.x };
   const [fwd, right] = [live(frame.pitch), live(frame.roll)];
   const corner = top / Math.max(1, Math.hypot(fwd, right)); // a stick corner gives the same top speed as full stick
   let vx = (h.fx * fwd + h.rx * right) * corner;
@@ -109,9 +126,14 @@ export function assistedCommand(frame: ControlFrame, mode: AssistedMode, s: Dron
   let rollDeg: number;
   let pitchDeg: number;
   let spot: AssistMemory['spot'] = null;
+  // CREAFLY：鎖定機頭方向；偏航桿以 yawDegS 轉動它（正值＝右轉＝繞 +Y 負向），機身再用 headingGain 跟上。
+  const h = heading(s);
+  const yawStick = live(frame.yaw);
+  const held0 = memory.nose ?? { x: h.fx, z: h.fz };
+  const turn = (-yawStick * ASSIST.yawDegS * DEG * STEP_MS) / 1000;
+  const nose = { x: held0.x * Math.cos(turn) + held0.z * Math.sin(turn), z: -held0.x * Math.sin(turn) + held0.z * Math.cos(turn) };
   if (top !== null) {
-    const p = positioning(frame, s, drone, memory.spot, top);
-    const h = heading(s);
+    const p = positioning(frame, s, drone, memory.spot, top, nose);
     const most = GRAVITY * Math.tan(lim * DEG); // the steepest tilt's horizontal acceleration
     const k = Math.min(1, most / (Math.hypot(p.ax, p.az) || 1));
     const fwd = (p.ax * h.fx + p.az * h.fz) * k;
@@ -129,7 +151,8 @@ export function assistedCommand(frame: ControlFrame, mode: AssistedMode, s: Dron
   const att = attitudeDeg(s.q);
   const roll = clamp(LEVEL_GAIN * (rollDeg - att.roll), -maxRate(rates, 'roll'), maxRate(rates, 'roll'));
   const pitch = clamp(LEVEL_GAIN * (pitchDeg - att.pitch), -maxRate(rates, 'pitch'), maxRate(rates, 'pitch'));
-  const yaw = live(frame.yaw) * ASSIST.yawDegS;
+  const off = Math.atan2(h.fz * nose.x - h.fx * nose.z, h.fx * nose.x + h.fz * nose.z); // 機頭 → 鎖定方向，繞 +Y（rad）
+  const yaw = clamp(yawStick * ASSIST.yawDegS - (ASSIST.headingGain * off) / DEG, -2 * ASSIST.yawDegS, 2 * ASSIST.yawDegS);
   const up = rotate(s.q, vec3(0, 1, 0)).y; // cos(tilt): thrust is raised so the vertical part still holds the height
   const ay = ASSIST.climbGain * (v.vy - s.vel.y);
   const steepest = Math.cos(Math.min(lim + 5, 85) * DEG); // past the limit (a gust, a hit) do not chase the height with ever more thrust
@@ -137,6 +160,6 @@ export function assistedCommand(frame: ControlFrame, mode: AssistedMode, s: Dron
   return {
     rateTarget: { x: -pitch * DEG, y: -yaw * DEG, z: -roll * DEG },
     thrust,
-    memory: frame.arm ? { spot, height: v.height } : NO_HOLD,
+    memory: frame.arm ? { spot, height: v.height, nose } : NO_HOLD,
   };
 }

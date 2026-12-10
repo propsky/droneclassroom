@@ -70,7 +70,8 @@ import {
   skipCalibStep,
 } from './input/calibration';
 import { initAudio } from './ui/audio';
-import { initMotorSound, tickMotorSound } from './ui/motorSound';
+import { closeV2, isV2Open, onV2Toggle } from './ui/v2Overlay';
+import { initMotorSound, silenceMotorSound, tickMotorSound } from './ui/motorSound';
 import { initFlightPhysicsUi, updatePhysicsHud } from './ui/flightPhysicsUi';
 import { initImpactPopup } from './ui/impactPopup';
 import { initEndCountdown } from './ui/endCountdown';
@@ -140,19 +141,33 @@ cameraRig.snapBehindDrone();
 
 // 老師全班傳送：活動切場次、一般關卡載入。先綁好再連線，遲到補送才切得到。
 ClassLevelCommand.bind({
-  exitTransient: () => GameSession.exitTransient(),
+  // 老師把全班傳到某關／活動：人在 V2 也要關掉 V2 跟上
+  exitTransient: () => {
+    closeV2();
+    GameSession.exitTransient();
+  },
   loadChapter: (levelId) => {
     void loadLevel(levelId, { bypassGuard: true });
   },
-  enterSoccerPractice,
-  enterSoccerMatch,
-  enterArena: (mode, field) => enterArena({ mode, field }),
+  enterSoccerPractice: () => {
+    closeV2();
+    enterSoccerPractice();
+  },
+  enterSoccerMatch: () => {
+    closeV2();
+    enterSoccerMatch();
+  },
+  enterArena: (mode, field) => {
+    closeV2();
+    enterArena({ mode, field });
+  },
   chapterTitle: (levelId) => levelState.levels.find((l) => l.id === levelId)?.name ?? null,
 });
 
 // 教師派送：足球一派送就進場；大亂鬥老師按開始才進場。先綁好再連線。
 StudentDispatch.bind(
   (activity, opts) => {
+    closeV2();
     if (activity === 'soccer') enterSoccerMatch();
     else enterArena({ mode: opts.arenaMode, field: opts.arenaField });
   },
@@ -438,8 +453,18 @@ function fixedTick(nowMs: number): void {
   world.tick(nowMs);
 }
 
+onV2Toggle((open) => {
+  if (open) silenceMotorSound();
+});
+
 world.engine.runRenderLoop(() => {
   const now = performance.now();
+  if (isV2Open()) {
+    // V2 全螢幕蓋在上面：整個模擬器停下（不 tick、不渲染、不讀搖桿），關掉後從原狀態繼續、不補時間
+    lastTime = now;
+    accumulator = 0;
+    return;
+  }
   const scale = governor.onFrame(now);
   if (scale !== null) world.engine.setHardwareScalingLevel(nativeScaling / scale);
   if (flags.paused) {

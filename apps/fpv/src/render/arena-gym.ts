@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import { Color3, Matrix, Mesh, MeshBuilder, TransformNode, type AbstractMesh, type Scene } from '@babylonjs/core';
+import { flat, groundQuad, lit, toMesh, wallQuad } from './bjs';
 import { floorTexture, stripeTexture } from './textures';
 
 export const GYM = {
@@ -15,106 +16,116 @@ const ROW_DEPTH = 0.75;
 const TIER_BASE = [0, 5]; // 1F and 2F seating heights, m
 const SEAT_PITCH = 0.6;
 
-function wall(w: number, h: number, mat: THREE.Material, pos: THREE.Vector3, rotY: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-  mesh.position.copy(pos);
-  mesh.rotation.y = rotY;
-  return mesh;
+/** 場地建好後要交給燈光的：投影的網格、只接收陰影的網格。 */
+export interface ArenaBuild {
+  root: TransformNode;
+  casters: AbstractMesh[];
+  receivers: AbstractMesh[];
 }
 
-function stands(): THREE.Group {
-  const group = new THREE.Group();
+function stands(scene: Scene, root: TransformNode, out: ArenaBuild): void {
   const halfW = GYM.width / 2;
   const seatsPerRow = Math.floor((GYM.length - 4) / SEAT_PITCH);
-  const count = 2 * TIER_BASE.length * ROWS_PER_TIER * seatsPerRow;
-  const seats = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.45, 0.45, 0.45),
-    new THREE.MeshLambertMaterial(),
-    count,
-  );
-  const m = new THREE.Matrix4();
-  const red = new THREE.Color('#c62828');
-  const blue = new THREE.Color('#1e4fb4');
-  const stepMat = new THREE.MeshLambertMaterial({ color: '#6f7378' });
-  let i = 0;
+  const stepMat = lit(scene, 'gym-step', { color: '#6f7378' });
+  const steps: Mesh[] = [];
+  const matrices: number[] = [];
+  const colors: number[] = [];
+  const red = Color3.FromHexString('#c62828').toLinearSpace();
+  const blue = Color3.FromHexString('#1e4fb4').toLinearSpace();
   for (const side of [-1, 1]) {
     for (const base of TIER_BASE) {
       for (let row = 0; row < ROWS_PER_TIER; row++) {
         const x = side * (halfW - GYM.standDepth + 0.4 + row * ROW_DEPTH);
         const top = base + (row + 1) * ROW_RISE;
-        const step = new THREE.Mesh(new THREE.BoxGeometry(ROW_DEPTH, top, GYM.length), stepMat);
+        const step = MeshBuilder.CreateBox('step', { width: ROW_DEPTH, height: top, depth: GYM.length }, scene);
         step.position.set(x, top / 2, 0);
-        group.add(step);
+        steps.push(step);
+        const c = row % 2 ? blue : red;
         for (let s = 0; s < seatsPerRow; s++) {
-          m.makeTranslation(x, top + 0.225, -GYM.length / 2 + 2 + s * SEAT_PITCH);
-          seats.setMatrixAt(i, m);
-          seats.setColorAt(i, row % 2 ? blue : red);
-          i++;
+          matrices.push(...Matrix.Translation(x, top + 0.225, -GYM.length / 2 + 2 + s * SEAT_PITCH).asArray());
+          colors.push(c.r, c.g, c.b, 1);
         }
       }
       if (base > 0) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, GYM.length), stepMat);
+        const rail = MeshBuilder.CreateBox('rail', { width: 0.1, height: 1, depth: GYM.length }, scene);
         rail.position.set(side * (halfW - GYM.standDepth + 0.05), base + 0.5, 0);
-        group.add(rail);
+        steps.push(rail);
       }
     }
   }
-  group.add(seats);
-  return group;
+  const stepMesh = Mesh.MergeMeshes(steps, true, true)!;
+  stepMesh.name = 'gym-stands';
+  stepMesh.material = stepMat;
+  stepMesh.parent = root;
+  const seats = MeshBuilder.CreateBox('gym-seats', { size: 0.45 }, scene);
+  seats.material = lit(scene, 'gym-seat', { roughness: 0.7 });
+  seats.thinInstanceSetBuffer('matrix', new Float32Array(matrices), 16, true);
+  seats.thinInstanceSetBuffer('color', new Float32Array(colors), 4, true);
+  seats.parent = root;
+  out.casters.push(stepMesh);
+  out.receivers.push(stepMesh, seats);
 }
 
-function landmark(): THREE.Group {
+function landmark(scene: Scene, root: TransformNode, out: ArenaBuild): void {
   // Far short wall (z = −length/2): a large door plus one solid colour block for orientation.
-  const group = new THREE.Group();
   const z = -GYM.length / 2 + 0.05;
-  const door = new THREE.Mesh(new THREE.BoxGeometry(8, 6, 0.1), new THREE.MeshLambertMaterial({ color: '#5a3a22' }));
-  door.position.set(0, 3, z);
-  const split = new THREE.Mesh(new THREE.BoxGeometry(0.15, 6, 0.12), new THREE.MeshLambertMaterial({ color: '#2a1a10' }));
-  split.position.set(0, 3, z + 0.02);
-  const block = new THREE.Mesh(new THREE.BoxGeometry(10, 7, 0.1), new THREE.MeshLambertMaterial({ color: '#ff7a1a' }));
-  block.position.set(-13, 6.5, z);
-  group.add(door, split, block);
-  return group;
+  const part = (n: string, w: number, h: number, d: number, color: string, x: number, y: number, zz: number) => {
+    const m = MeshBuilder.CreateBox(n, { width: w, height: h, depth: d }, scene);
+    m.material = lit(scene, n, { color });
+    m.position.set(x, y, zz);
+    m.parent = root;
+    out.receivers.push(m);
+    return m;
+  };
+  part('gym-door', 8, 6, 0.1, '#5a3a22', 0, 3, z);
+  part('gym-door-split', 0.15, 6, 0.12, '#2a1a10', 0, 3, z + 0.02);
+  part('gym-block', 10, 7, 0.1, '#ff7a1a', -13, 6.5, z);
 }
 
-function ceiling(): THREE.Group {
-  const group = new THREE.Group();
-  const plane = new THREE.Mesh(
-    new THREE.PlaneGeometry(GYM.width, GYM.length),
-    new THREE.MeshLambertMaterial({ color: '#c9ccd1' }),
-  );
-  plane.rotation.x = Math.PI / 2; // faces down
-  plane.userData.shadow = 'none'; // above every lamp: nothing to cast or receive
+function ceiling(scene: Scene, root: TransformNode): void {
+  const plane = toMesh('gym-ceiling', groundQuad(GYM.width, GYM.length), scene);
+  plane.rotation.x = Math.PI; // faces down
   plane.position.y = GYM.height;
-  group.add(plane);
-  const lampMat = new THREE.MeshBasicMaterial({ color: '#fffbe8' });
+  plane.material = lit(scene, 'gym-ceiling', { color: '#c9ccd1' });
+  plane.parent = root;
+  const lamps: Mesh[] = [];
   for (let x = -15; x <= 15; x += 10) {
     for (let z = -40; z <= 40; z += 10) {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 1.2), lampMat);
+      const lamp = MeshBuilder.CreateBox('lamp', { width: 1.2, height: 0.1, depth: 1.2 }, scene);
       lamp.position.set(x, GYM.height - 0.06, z);
-      group.add(lamp);
+      lamps.push(lamp);
     }
   }
-  return group;
+  const all = Mesh.MergeMeshes(lamps, true, true)!;
+  all.name = 'gym-lamps';
+  all.material = flat(scene, 'gym-lamp', '#fffbe8');
+  all.parent = root;
 }
 
 /** Indoor gym, built around the origin with the floor at y = 0. */
-export function buildGym(): THREE.Group {
-  const group = new THREE.Group();
+export function buildGym(scene: Scene): ArenaBuild {
+  const root = new TransformNode('gym', scene);
+  const out: ArenaBuild = { root, casters: [], receivers: [] };
   const { width: w, length: l, height: h } = GYM;
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, l),
-    new THREE.MeshLambertMaterial({ map: floorTexture(w, l, GYM.grid) }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  group.add(floor);
-  const stripes = new THREE.MeshLambertMaterial({ map: stripeTexture(h) });
-  group.add(
-    wall(l, h, stripes, new THREE.Vector3(-w / 2, h / 2, 0), Math.PI / 2),
-    wall(l, h, stripes, new THREE.Vector3(w / 2, h / 2, 0), -Math.PI / 2),
-    wall(w, h, stripes, new THREE.Vector3(0, h / 2, -l / 2), 0),
-    wall(w, h, stripes, new THREE.Vector3(0, h / 2, l / 2), Math.PI),
-  );
-  group.add(stands(), landmark(), ceiling());
-  return group;
+  const floor = toMesh('gym-floor', groundQuad(w, l), scene);
+  floor.material = lit(scene, 'gym-floor', { map: floorTexture(scene, w, l, GYM.grid), roughness: 0.55 });
+  floor.parent = root;
+  out.receivers.push(floor);
+  const stripes = lit(scene, 'gym-wall', { map: stripeTexture(scene, h) });
+  const wall = (n: string, ww: number, x: number, z: number, rotY: number) => {
+    const m = toMesh(n, wallQuad(ww, h), scene);
+    m.position.set(x, h / 2, z);
+    m.rotation.y = rotY;
+    m.material = stripes;
+    m.parent = root;
+    out.receivers.push(m);
+  };
+  wall('gym-wall-w', l, -w / 2, 0, Math.PI / 2);
+  wall('gym-wall-e', l, w / 2, 0, -Math.PI / 2);
+  wall('gym-wall-n', w, 0, -l / 2, 0);
+  wall('gym-wall-s', w, 0, l / 2, Math.PI);
+  stands(scene, root, out);
+  landmark(scene, root, out);
+  ceiling(scene, root);
+  return out;
 }

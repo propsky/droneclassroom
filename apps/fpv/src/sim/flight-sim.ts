@@ -7,7 +7,8 @@ import type { ControlFrame } from '../input/types';
 import { DEG, scale } from '../math/vec3';
 import type { Arena } from '../physics/arena';
 import { restingAt, type DroneState } from '../physics/state';
-import { step, STEP_MS } from '../physics/step';
+import { STEP_MS } from '../physics/step';
+import { RATE_BODY, type FlightModel } from '../physics/flight-model';
 import { NEUTRAL, type InputTimeline } from './input-timeline';
 import type { FlightSample } from './sample';
 
@@ -16,6 +17,8 @@ export interface SimConfig {
   arena: Arena;
   fc: FcSettings;
   wind?: Wind; // none: still air (demos are always flown in still air)
+  /** CREAFLY：飛行模型（預設原作的剛體模型）；擬真模型從這裡接上，見 physics/flight-model.ts */
+  flight?: FlightModel;
 }
 
 const ZERO_ROTATION: PilotAxes = { roll: 0, pitch: 0, yaw: 0 };
@@ -58,7 +61,7 @@ export class FlightSim {
         const air = this.config.wind ? windAt(this.config.wind, this.time) : undefined;
         const cmd = command(input, this.config.fc, this.config.drone, this.state, this.memory);
         this.memory = cmd.memory;
-        this.state = step(this.state, cmd, this.config.drone, this.config.arena, undefined, air, this.time);
+        this.state = (this.config.flight ?? RATE_BODY).step(this.state, cmd, this.config.drone, this.config.arena, undefined, air, this.time);
         const r = pilotRates(this.state.omega);
         const dt = STEP_MS / 1000;
         this.rotation = { roll: this.rotation.roll + r.roll * dt, pitch: this.rotation.pitch + r.pitch * dt, yaw: this.rotation.yaw + r.yaw * dt };

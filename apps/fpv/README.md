@@ -1,19 +1,24 @@
 > **CREAFLY V2 說明**
 >
 > 這個資料夾是 [AdisonStudio/fpv-trainer](https://github.com/AdisonStudio/fpv-trainer)（MIT，Copyright (c) 2026 Adison Wu）的完整移植，
-> 來源 commit `6ecddf22dbbede149cd12f63a74e41a5481ed89c`（2026-12-07）。樣式、物理、技巧與判定都保持原樣，在 CREAFLY 是「V2 · FPV 動作教練」，
-> 正式站放在 `/v2/`（`pnpm build:pages`），開發時 `pnpm --filter @creafly/fpv dev`（:5176）。從模擬器的選關選單最下面開新分頁進入。
+> 來源 commit `6ecddf22dbbede149cd12f63a74e41a5481ed89c`（2026-12-07）。樣式、物理、技巧與判定除了下面列的修正都保持原樣，在 CREAFLY 是「V2 · FPV 動作教練」，
+> 正式站放在 `/v2/`（`pnpm build:pages`），開發時 `pnpm --filter @creafly/fpv dev`（:5176，base `/v2/`；模擬器 :5173 的 `/v2/` 也會轉過來）。
+> 從模擬器選關選單的「V2 · FPV 動作教練」分頁選招式，在同一頁全螢幕打開（同網域 iframe）。架構與擬真路線圖見 `docs/v2-fpv.md`。
 >
 > 和原專案不同的地方（程式裡都標了 `CREAFLY`）：
 > - 不收集使用統計：`src/config/usage.ts` 的 GA4 ID 改成 `null`（學生資料不送第三方）。
 > - 右下「!」不放原作者的 Google 表單回報連結；沒有贊助連結時不顯示「贊助與社群」（`src/main.ts`、`src/ui/sponsor.ts`）。
 > - 沒指定語言時一律繁中（原版依瀏覽器語言、預設英文）。
-> - 左上加「← CREAFLY」回模擬器；開發伺服器固定 5176。
+> - 畫面從 three.js 改寫成 **Babylon.js**（和模擬器同一個引擎，`src/render/`）：兩個畫面共用一張全視窗 WebGL 畫布（各畫在自己面板的 viewport），PBR 材質＋ACES 色調、空曠草地用模擬器的 HDR 天空與環境反射、更細的 5 吋穿越機（碳纖機架、馬達鐘、三葉槳會依推力轉、高速時變成槳盤）。場地、障礙物、碰撞外形、標記、軌跡與分析圖層的位置和顏色都和原作一致；物理、判定、技巧完全沒動。
+> - 左上加「← CREAFLY」：內嵌時（`?embed=1`）通知模擬器關掉 V2，直接開時回上一層；開發伺服器固定 5176、base `/v2/`。
+> - 產生 `public/skills.json`（能飛的 63 招、繁中名稱與說明；`src/skills/manifest.ts`），給模擬器的選單用；`tests/skills-manifest.test.ts` 檢查它和目錄一致（`UPDATE_MANIFEST=1 pnpm test` 重新產生）。
+> - 飛行模型接縫 `src/physics/flight-model.ts`（`SimConfig.flight`，預設原作模型），之後接四馬達／擬真模型用。
 > - 教室預設（原版功能都還在，只是預設不同）：外部視角 Chase、機體 3 倍、空曠草地、飛控 DJI P；Ghost 關、軌跡只畫一條線（不畫馬達軌跡、機頭箭頭、頻閃）。視角設定改存在 `creafly-v2.view`，之前開過的瀏覽器也會套用新預設。
 > - 鍵盤操作（只限鍵盤，遙控器的 arm 規則不變）：按 Space arm 時油門先歸零、arm 那一幀不累加油門（原版先按了 W 會 arm 不起來，要 S 拉到底再按兩次 Space；幀率低時緊接著按 W 也會被擋）；外部視角中間提示下一步（`src/ui/creafly-key-hint.ts`）。
+> - DJI P／S／A 飛控修一個震盪：原版用「當下機頭投影到地面」當速度座標，大角度側飛時一點俯仰就讓投影轉向 → 前後誤差 → 更多俯仰，只要有一點風或擾動，按住左右就會前後來回甩。改成飛控自己鎖定機頭方向（偏航桿轉動它、回中就鎖住，像 DJI 的航向鎖定），機頭量測先扶正再取偏航（`src/fc/assisted.ts`，測試在 `tests/assisted-modes.test.ts` 的 CREAFLY 段）。Angle／Horizon／Acro 沒動。
 > - 套件名改 `@creafly/fpv`；用 pnpm（刪掉 package-lock.json、原專案的 GitHub Actions）；原專案的 CLAUDE.md 移到 `docs/upstream-CLAUDE.md`。
 >
-> 和 CREAFLY 其他部分完全分開：不讀寫現有關卡、進度、帳號，也不經過重播驗證。要同步上游新版時，以上述 commit 為基準比對後再合併。
+> 和 CREAFLY 其他部分分開：不讀寫現有關卡、進度、帳號，也不經過重播驗證（模擬器只讀 V2 自己存的 `fpv-trainer.progress` 來畫選單的勾勾）。要同步上游新版時，以上述 commit 為基準比對後再合併。
 
 # FPV 動作教練（Phase 1–4 程式完成，待實機與新手驗收）
 
@@ -33,7 +38,7 @@ npm run build
 2. repo 的 Settings → Pages → Build and deployment → Source 選 **GitHub Actions**。
 3. 之後每次 push `main`，`.github/workflows/deploy.yml` 會先跑測試，通過才 build 並部署到 `https://<帳號>.github.io/<repo>/`。
 
-`vite.config.ts` 用相對路徑（`base: './'`），放在任何子路徑都能運作；build 時會產生 `LICENSES.txt`（本專案 MIT 與 three.js 的授權），右下角「!」→「說明」有使用說明、連結列表、模擬限制聲明與授權連結。
+`vite.config.ts` 用相對路徑（`base: './'`），放在任何子路徑都能運作；build 時會產生 `LICENSES.txt`（本專案 MIT、Babylon.js（Apache-2.0）的授權與材質來源），右下角「!」→「說明」有使用說明、連結列表、模擬限制聲明與授權連結。
 
 預設：巨蛋、Chase 視角（距離 5 m）、Angle 模式。場地、外部視角、追焦距離與高度、機體倍數、飛控模式、回放速度都會記在本機，下次開啟時套用；網址參數優先於記住的值（無效的參數會被忽略）。
 

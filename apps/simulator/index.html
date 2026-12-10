@@ -40,8 +40,12 @@
                     </button>
                     <span class="header-timer" title="本關計時"><span class="btn-ic" data-icon="timer"></span><span class="level-selector-timer" id="level-timer">0.0s</span></span>
                     <div class="level-menu-panel">
-                        <div class="level-selector-title">選擇關卡</div>
-                        <div class="level-selector-btns" id="level-selector-btns"></div>
+                        <div class="level-tabs" role="tablist" aria-label="關卡類別">
+                            <button type="button" class="level-tab active" id="level-tab-v1" role="tab" aria-selected="true" aria-controls="level-selector-btns">課程關卡</button>
+                            <button type="button" class="level-tab" id="level-tab-v2" role="tab" aria-selected="false" aria-controls="level-v2-btns">V2 · FPV 動作教練</button>
+                        </div>
+                        <div class="level-selector-btns" id="level-selector-btns" role="tabpanel" aria-labelledby="level-tab-v1"></div>
+                        <div class="level-selector-btns level-v2-list" id="level-v2-btns" role="tabpanel" aria-labelledby="level-tab-v2" hidden></div>
                     </div>
                 </div>
             </div>

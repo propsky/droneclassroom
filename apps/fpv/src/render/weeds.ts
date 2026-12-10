@@ -1,5 +1,6 @@
-import * as THREE from 'three';
+import { Color3, Matrix, Quaternion, Vector3, type Material, type Mesh, type Scene } from '@babylonjs/core';
 import { seeded } from '../physics/obstacles';
+import { hsl, lit, toMesh, type Geo } from './bjs';
 import { FLAT_GROUND, type WeedGround } from './weed-ground';
 
 /**
@@ -24,59 +25,73 @@ export function nearestCopy(base: number, centre: number, tile: number = WEEDS.t
   return centre + d;
 }
 
-/** How a clump looks: its mesh, material and per-clump colour (multiplies the material; uses exactly 3 draws of `rand`). */
+/** How a clump looks: its mesh and material (built when a scene exists) and per-clump colour (uses exactly 3 draws of `rand`). */
 export interface WeedLook {
-  geometry: THREE.BufferGeometry;
-  material: THREE.Material;
-  tint(rand: () => number, out: THREE.Color): THREE.Color;
+  build(scene: Scene): { geometry: Geo; material: Material; keepWinding?: boolean };
+  /** 線性顏色，乘上材質顏色。 */
+  tint(rand: () => number): Color3;
 }
 
 /** Three thin blades crossed at 60°; normals point up so the clump shades like the ground around it. */
-function clumpGeometry(): THREE.BufferGeometry {
-  const pos: number[] = [];
+function clumpGeometry(): Geo {
+  const g: Geo = { positions: [], normals: [], indices: [] };
   const w = WEEDS.height * 0.35;
   for (let k = 0; k < 3; k++) {
     const a = (k * Math.PI) / 3;
     const [cx, cz] = [Math.cos(a) * (w / 2), Math.sin(a) * (w / 2)];
     const lean = (k - 1) * 0.04;
-    pos.push(-cx, 0, -cz, cx, 0, cz, lean, WEEDS.height, -lean);
+    for (const p of [[-cx, 0, -cz], [cx, 0, cz], [lean, WEEDS.height, -lean]]) {
+      g.indices.push(g.positions.length / 3);
+      g.positions.push(...p);
+      g.normals!.push(0, 1, 0);
+    }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: pos.length / 3 }, () => [0, 1, 0]).flat(), 3));
   return g;
 }
 
 /** Untextured look: three blades of random green (hue 75–140°). */
 export const plainWeeds = (): WeedLook => ({
-  geometry: clumpGeometry(),
-  material: new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }),
-  tint: (rand, out) => out.setHSL((75 + rand() * 65) / 360, 0.35 + rand() * 0.3, 0.3 + rand() * 0.2, THREE.SRGBColorSpace),
+  build: (scene) => ({ geometry: clumpGeometry(), material: lit(scene, 'weeds', { doubleSided: true }), keepWinding: true }),
+  tint: (rand) => hsl((75 + rand() * 65) / 360, 0.35 + rand() * 0.3, 0.3 + rand() * 0.2).toLinearSpace(),
 });
 
-interface Clump { x: number; z: number; size: number; turn: THREE.Quaternion }
+interface Clump { x: number; z: number; size: number; turn: Quaternion }
 
 /** Weeds of random colour (from `look`) and size 0.6–1.5×, seeded so every load looks the same. */
 export class WeedField {
-  readonly mesh: THREE.InstancedMesh;
+  readonly count = WEEDS.count;
+  /** 每 16 個數一叢的實例矩陣（藏起來的縮放為 0），版面同 Three.js 的 elements（平移在 12–14）。 */
+  readonly matrices = new Float32Array(WEEDS.count * 16);
+  readonly colors = new Float32Array(WEEDS.count * 4);
+  mesh: Mesh | null = null;
   private readonly clumps: Clump[] = [];
   private last: { x: number; z: number } | null = null;
-  private readonly m = new THREE.Matrix4();
-  private readonly at = new THREE.Vector3();
-  private readonly scale = new THREE.Vector3();
+  private readonly m = new Matrix();
+  private readonly at = new Vector3();
+  private readonly size = new Vector3();
 
-  constructor(private readonly pad: { x: number; z: number }, private readonly ground: WeedGround = FLAT_GROUND, look: WeedLook = plainWeeds()) {
-    this.mesh = new THREE.InstancedMesh(look.geometry, look.material, WEEDS.count);
+  constructor(private readonly pad: { x: number; z: number }, private readonly ground: WeedGround = FLAT_GROUND, private readonly look: WeedLook = plainWeeds()) {
     const rand = seeded(20261204);
-    const up = new THREE.Vector3(0, 1, 0);
-    const color = new THREE.Color();
     const [lo, hi] = WEEDS.sizeRange;
     for (let i = 0; i < WEEDS.count; i++) {
-      this.clumps.push({ x: rand() * WEEDS.tile, z: rand() * WEEDS.tile, size: lo + rand() * (hi - lo), turn: new THREE.Quaternion().setFromAxisAngle(up, rand() * Math.PI * 2) });
-      this.mesh.setColorAt(i, look.tint(rand, color));
+      this.clumps.push({ x: rand() * WEEDS.tile, z: rand() * WEEDS.tile, size: lo + rand() * (hi - lo), turn: Quaternion.RotationAxis(Vector3.Up(), rand() * Math.PI * 2) });
+      const c = look.tint(rand);
+      this.colors.set([c.r, c.g, c.b, 1], i * 4);
     }
-    this.mesh.userData.shadow = 'receive'; // thousands of tiny clumps: not worth a shadow each
     this.follow({ x: 0, z: 0 });
+  }
+
+  /** 建成網格（thousands of tiny clumps: receive shadows only）。 */
+  attach(scene: Scene): Mesh {
+    const { geometry, material, keepWinding } = this.look.build(scene);
+    const mesh = toMesh('weeds', geometry, scene, { keepWinding: keepWinding ?? false });
+    mesh.material = material;
+    mesh.thinInstanceSetBuffer('matrix', this.matrices, 16, false);
+    mesh.thinInstanceSetBuffer('color', this.colors, 4, true);
+    mesh.thinInstanceRefreshBoundingInfo(false);
+    mesh.receiveShadows = true;
+    this.mesh = mesh;
+    return mesh;
   }
 
   /** Lays the weeds out around the craft (horizontal position); small moves are skipped. */
@@ -87,9 +102,13 @@ export class WeedField {
       const x = nearestCopy(c.x, p.x);
       const z = nearestCopy(c.z, p.z);
       const shown = Math.hypot(x - p.x, z - p.z) <= WEEDS.radius && Math.hypot(x - this.pad.x, z - this.pad.z) >= WEEDS.clear && this.ground.allows(x, z);
-      this.mesh.setMatrixAt(i, this.m.compose(this.at.set(x, shown ? this.ground.heightAt(x, z) : 0, z), c.turn, this.scale.setScalar(shown ? c.size : 0)));
+      const s = shown ? c.size : 0;
+      Matrix.ComposeToRef(this.size.set(s, s, s), c.turn, this.at.set(x, shown ? this.ground.heightAt(x, z) : 0, z), this.m);
+      this.m.copyToArray(this.matrices, i * 16);
     });
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.computeBoundingSphere(); // culling follows the moved clumps
+    if (this.mesh) {
+      this.mesh.thinInstanceBufferUpdated('matrix');
+      this.mesh.thinInstanceRefreshBoundingInfo(false); // culling follows the moved clumps
+    }
   }
 }

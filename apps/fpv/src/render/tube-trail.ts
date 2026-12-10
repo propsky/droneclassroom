@@ -1,5 +1,6 @@
-import * as THREE from 'three';
+import { Color3, VertexBuffer, type Material, type Mesh, type Scene } from '@babylonjs/core';
 import { add, cross, dot, length, scale, sub, vec3, type Vec3 } from '../math/vec3';
+import { dynamicMesh, setDrawRange, uploadRange } from './bjs';
 
 const UP = vec3(0, 1, 0);
 const unit = (v: Vec3) => scale(v, 1 / length(v));
@@ -28,37 +29,40 @@ export function circleProfile(sides: number): ProfileVertex[] {
  * Repeat a vertex with a different normal or tag for a sharp edge.
  */
 export class TubeTrail {
-  readonly mesh: THREE.Mesh;
+  readonly mesh: Mesh;
   private readonly positions: Float32Array;
   private readonly normals: Float32Array;
   private readonly colors: Float32Array;
-  private readonly index: Uint32Array;
-  private readonly geometry = new THREE.BufferGeometry();
   private readonly sides: number;
   private count = 0;
   private key = '';
   private prev: { p: Vec3; t: Vec3; n: Vec3 } | null = null;
 
-  constructor(private readonly profile: readonly ProfileVertex[], material: THREE.Material, private readonly maxPoints = 16_000) {
-    this.sides = profile.length;
-    this.positions = new Float32Array(maxPoints * this.sides * 3);
-    this.normals = new Float32Array(maxPoints * this.sides * 3);
-    this.colors = new Float32Array(maxPoints * this.sides * 3);
-    this.index = new Uint32Array((maxPoints - 1) * this.sides * 6);
-    this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
-    this.geometry.setAttribute('normal', new THREE.BufferAttribute(this.normals, 3));
-    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
-    this.geometry.setIndex(new THREE.BufferAttribute(this.index, 1));
-    this.mesh = new THREE.Mesh(this.geometry, material);
-    this.mesh.frustumCulled = false;
+  constructor(scene: Scene, name: string, private readonly profile: readonly ProfileVertex[], material: Material, private readonly maxPoints = 16_000) {
+    const S = (this.sides = profile.length);
+    this.positions = new Float32Array(maxPoints * S * 3);
+    this.normals = new Float32Array(maxPoints * S * 3);
+    this.colors = new Float32Array(maxPoints * S * 4).fill(1);
+    // 所有環之間的索引一次排好（拓撲固定），之後只靠繪製範圍決定畫幾段；繞序已換成 Babylon 的正面
+    const index = new Uint32Array((maxPoints - 1) * S * 6);
+    for (let i = 1; i < maxPoints; i++) {
+      for (let k = 0; k < S; k++) {
+        const a0 = (i - 1) * S + k;
+        const b0 = (i - 1) * S + ((k + 1) % S);
+        index.set([a0, a0 + S, b0, b0, a0 + S, b0 + S], ((i - 1) * S + k) * 6);
+      }
+    }
+    this.mesh = dynamicMesh(name, scene, maxPoints * S, index, { colors: true, normals: true });
+    this.mesh.material = material;
+    setDrawRange(this.mesh, 0);
   }
 
   /**
    * `n` points from `point(i)`, profile scaled by `size`; a new `key` (recording, colour, size)
-   * rebuilds from scratch. `color(i, tag, out)` fills vertex colours when the material uses them.
+   * rebuilds from scratch. `color(i, tag, out)` fills vertex colours (linear) when the material uses them.
    */
   update(n: number, point: (i: number) => Vec3, size: number, key: string,
-    color?: (i: number, tag: number, out: THREE.Color) => void, orient?: (i: number) => Vec3): void {
+    color?: (i: number, tag: number, out: Color3) => void, orient?: (i: number) => Vec3): void {
     n = Math.min(n, this.maxPoints);
     if (key !== this.key || n < this.count) {
       this.count = 0;
@@ -66,7 +70,7 @@ export class TubeTrail {
       this.key = key;
     }
     const from = this.count;
-    const c = new THREE.Color(1, 1, 1);
+    const c = new Color3(1, 1, 1);
     const S = this.sides;
     for (let i = from; i < n; i++) {
       const p = point(i);
@@ -76,31 +80,25 @@ export class TubeTrail {
         const nrm = add(scale(ring.n, v.nx), scale(ring.b, v.ny));
         color?.(i, v.tag, c);
         const o = (i * S + k) * 3;
-        this.positions.set([p.x + off.x, p.y + off.y, p.z + off.z], o);
-        this.normals.set([nrm.x, nrm.y, nrm.z], o);
-        this.colors.set([c.r, c.g, c.b], o);
-        if (i > 0) {
-          const a0 = (i - 1) * S + k;
-          const b0 = (i - 1) * S + ((k + 1) % S);
-          this.index.set([a0, b0, a0 + S, b0, b0 + S, a0 + S], ((i - 1) * S + k) * 6);
-        }
+        this.positions[o] = p.x + off.x;
+        this.positions[o + 1] = p.y + off.y;
+        this.positions[o + 2] = p.z + off.z;
+        this.normals[o] = nrm.x;
+        this.normals[o + 1] = nrm.y;
+        this.normals[o + 2] = nrm.z;
+        const oc = (i * S + k) * 4;
+        this.colors[oc] = c.r;
+        this.colors[oc + 1] = c.g;
+        this.colors[oc + 2] = c.b;
       });
     }
     if (n > from) {
-      for (const name of ['position', 'normal', 'color'] as const) {
-        const attr = this.geometry.attributes[name] as THREE.BufferAttribute;
-        attr.clearUpdateRanges();
-        attr.addUpdateRange(from * S * 3, (n - from) * S * 3);
-        attr.needsUpdate = true;
-      }
-      const idx = this.geometry.index!;
-      idx.clearUpdateRanges();
-      const start = Math.max(0, from - 1) * S * 6;
-      idx.addUpdateRange(start, Math.max(0, n - 1) * S * 6 - start);
-      idx.needsUpdate = true;
+      uploadRange(this.mesh, VertexBuffer.PositionKind, this.positions, from * S * 3, n * S * 3);
+      uploadRange(this.mesh, VertexBuffer.NormalKind, this.normals, from * S * 3, n * S * 3);
+      uploadRange(this.mesh, VertexBuffer.ColorKind, this.colors, from * S * 4, n * S * 4);
     }
+    if (n !== this.count || from === 0) setDrawRange(this.mesh, Math.max(0, n - 1) * S * 6);
     this.count = n;
-    this.geometry.setDrawRange(0, Math.max(0, n - 1) * S * 6);
   }
 
   /** Tangent from the last point; n from `want` projected off the tangent, else carried over. */

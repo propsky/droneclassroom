@@ -3,7 +3,8 @@ import { ASSIST, holdableTiltDeg, MODE_LIMITS } from '../src/fc/assisted';
 import { DEFAULT_DRONE } from '../src/config/drone';
 import { ARENAS } from '../src/physics/arena';
 import type { ControlFrame } from '../src/input/types';
-import { tiltDeg } from '../src/math/quat';
+import { attitudeDeg } from '../src/fc/level';
+import { rotate, tiltDeg } from '../src/math/quat';
 import { vec3 } from '../src/math/vec3';
 import { airborneAt, type DroneState } from '../src/physics/state';
 import type { Wind } from '../src/physics/wind';
@@ -128,4 +129,37 @@ describe('P, S and A: throttle, limits, landing', () => {
       expect(last(run).crashed).toBe(false);
     });
   }
+});
+
+// CREAFLY：鍵盤按住 ← / → 時，原作在頂風下會前後來回甩（機頭被大傾角帶著轉 → 速度座標跟著轉的正回饋）
+describe('CREAFLY: holding a side stick in light wind stays steady', () => {
+  const noseDeg = (s: FlightSample) => {
+    const f = rotate(s.state.q, vec3(0, 0, -1));
+    return Math.atan2(-f.x, -f.z) / (Math.PI / 180);
+  };
+  const ramp = (stick: 'roll' | 'yaw', v: number): Seg[] => [[250, { [stick]: v / 2 }], [4750, { [stick]: v }]];
+  for (const mode of ['dji-p', 'dji-s'] as const)
+    for (const side of [-1, 1]) {
+      it(`${mode}: full ${side < 0 ? 'left' : 'right'} roll for 5 s in a 1 m/s head wind: no pitch swings, the nose holds`, () => {
+        const run = fly(mode, ramp('roll', side), { wind: { speed: 1, from: 'head', gust: false }, open: true });
+        const settled = run.slice(150);
+        const pitch = settled.map((s) => attitudeDeg(s.state.q).pitch);
+        expect(Math.max(...pitch) - Math.min(...pitch)).toBeLessThan(10);
+        expect(Math.max(...settled.map((s) => Math.abs(noseDeg(s))))).toBeLessThan(5);
+        expect(Math.abs(last(run).vel.x)).toBeGreaterThan(MODE_LIMITS[mode].speed! - 1);
+      });
+    }
+
+  it('dji-p: full yaw turns at the set rate and centred yaw holds the new heading', () => {
+    const run = fly('dji-p', [[1500, { yaw: 1 }], [2000, {}]], { open: true });
+    const turned = noseDeg(run[130]!) - noseDeg(run[30]!);
+    expect(turned).toBeCloseTo(-ASSIST.yawDegS, -1); // 右轉＝繞 +Y 負向，約 90°/s
+    expect(Math.abs(noseDeg(run[run.length - 1]!) - noseDeg(run[200]!))).toBeLessThan(1);
+  });
+
+  it('dji-p: roll and yaw together (a sideways orbit) stays upright and steady', () => {
+    const run = fly('dji-p', [[6000, { roll: 1, yaw: -0.5 }]], { wind: { speed: 1, from: 'head', gust: false }, open: true });
+    expect(Math.max(...run.map((s) => tiltDeg(s.state.q)))).toBeLessThan(MODE_LIMITS['dji-p'].tiltDeg + 4);
+    expect(last(run).crashed).toBe(false);
+  });
 });

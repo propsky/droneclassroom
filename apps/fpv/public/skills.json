@@ -1,0 +1,413 @@
+{
+  "version": 1,
+  "levels": [
+    {
+      "level": 1,
+      "name": "基本功",
+      "skills": [
+        {
+          "id": "hover",
+          "name": "懸停定點",
+          "desc": "在地面目標圈上方保持位置與高度。",
+          "sides": false
+        },
+        {
+          "id": "altitude",
+          "name": "高度控制",
+          "desc": "依序爬升或下降到 3 m、6 m、9 m 三個高度。",
+          "sides": false
+        },
+        {
+          "id": "line",
+          "name": "直線前進＋煞停",
+          "desc": "沿 30 m 直線前進，停在停止線。",
+          "sides": false
+        },
+        {
+          "id": "speed",
+          "name": "速度控制",
+          "desc": "同一條直線分加速、滑行、減速三段。",
+          "sides": false
+        },
+        {
+          "id": "sideways",
+          "name": "側飛",
+          "desc": "沿直線飛，機頭朝側面。",
+          "sides": true
+        },
+        {
+          "id": "reverse",
+          "name": "倒退飛",
+          "desc": "沿直線飛，機頭朝後。",
+          "sides": false
+        },
+        {
+          "id": "turns",
+          "name": "90°／180° 轉彎",
+          "desc": "沿方形航線飛，四角各有一道門。",
+          "sides": true
+        },
+        {
+          "id": "circle",
+          "name": "繞圈與 8 字",
+          "desc": "繞灰樹飛半徑 15 m 的圓；8 字繞灰樹與藍樹。",
+          "sides": true
+        },
+        {
+          "id": "landing",
+          "name": "降落",
+          "desc": "降落在起飛墊的目標點上。",
+          "sides": false
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "name": "基本招式",
+      "skills": [
+        {
+          "id": "half-roll",
+          "name": "Half Roll",
+          "desc": "滾轉 180° 準確停在倒飛，短暫維持後繼續滾轉回正。",
+          "sides": true
+        },
+        {
+          "id": "roll",
+          "name": "Roll",
+          "desc": "繞 Roll 往右轉 360°，回到穩定懸停，掉高越少越好。",
+          "sides": true
+        },
+        {
+          "id": "double-roll",
+          "name": "Double Roll",
+          "desc": "繞 Roll 往右轉 720°，回到穩定懸停，掉高越少越好。",
+          "sides": true
+        },
+        {
+          "id": "backflip",
+          "name": "Backflip 360°",
+          "desc": "向後翻轉 360° 並回到穩定懸停，掉高越少越好。",
+          "sides": false
+        },
+        {
+          "id": "frontflip",
+          "name": "Frontflip",
+          "desc": "繞 Pitch 往前轉 360°，回到穩定懸停，掉高越少越好。",
+          "sides": false
+        },
+        {
+          "id": "double-backflip",
+          "name": "Double Backflip",
+          "desc": "繞 Pitch 往後轉 720°，回到穩定懸停，掉高越少越好。",
+          "sides": false
+        },
+        {
+          "id": "half-yaw",
+          "name": "Half Yaw",
+          "desc": "繞 Yaw 往右轉 180°，回到穩定懸停，掉高越少越好。",
+          "sides": true
+        },
+        {
+          "id": "yaw-spin",
+          "name": "Yaw Spin",
+          "desc": "繞 Yaw 往右轉 360°，回到穩定懸停，掉高越少越好。",
+          "sides": true
+        },
+        {
+          "id": "barrel-roll",
+          "name": "Barrel Roll",
+          "desc": "前進中 Roll 帶一點 Pitch，沿著假想圓筒外壁螺旋滾一圈（不是原地側滾）。",
+          "sides": true
+        },
+        {
+          "id": "dive",
+          "name": "Dive",
+          "desc": "從 20 m 前進中機頭朝下俯衝，3 m 以上拉起並恢復平飛。",
+          "sides": false
+        },
+        {
+          "id": "reverse-dive",
+          "name": "Reverse Dive",
+          "desc": "從 20 m 機頭朝上（鏡頭看向上方）、收油讓機身往下掉，3 m 以上回正並煞住。",
+          "sides": false
+        },
+        {
+          "id": "stall",
+          "name": "Stall",
+          "desc": "前飛中拉起機頭朝天大油門衝高，速度降下後收油門，在最高點短暫定格，再改出。",
+          "sides": false
+        },
+        {
+          "id": "flare",
+          "name": "Flare",
+          "desc": "以 8 m/s 前進，機頭後仰煞停並維持高度。",
+          "sides": false
+        },
+        {
+          "id": "tornado-dive",
+          "name": "Tornado Dive",
+          "desc": "從高空機頭垂直朝下俯衝，同時沿俯衝方向持續自旋，接近地面前停住旋轉並拉平。",
+          "sides": true
+        },
+        {
+          "id": "look-back",
+          "name": "Look Back",
+          "desc": "前飛中持續後拉 Pitch，讓機頭仰過頭頂、短暫「回看」後方，再推回前飛。",
+          "sides": false
+        },
+        {
+          "id": "flippy-floppy",
+          "name": "Flippy Floppy",
+          "desc": "原地半圈後翻到倒扣停一下，再半圈翻回正立停一下，像鐘擺來回兩次。",
+          "sides": false
+        },
+        {
+          "id": "cali-slide",
+          "name": "Cali Slide",
+          "desc": "高速直線前飛時突然水平甩頭 90°，機頭朝側面但靠慣性沿原直線橫著滑。",
+          "sides": true
+        }
+      ]
+    },
+    {
+      "level": 3,
+      "name": "核心花式",
+      "skills": [
+        {
+          "id": "split-s",
+          "name": "Split-S",
+          "desc": "從 15 m 前進中半滾到倒飛，再向下拉半個迴圈，反方向飛出。",
+          "sides": true
+        },
+        {
+          "id": "reverse-split-s",
+          "name": "Reverse Split-S",
+          "desc": "從 15 m 倒飛中滾 180° 到倒扣，再向下拉半個迴圈，改平後朝原本出發的方向飛出。",
+          "sides": true
+        },
+        {
+          "id": "immelmann",
+          "name": "Immelmann",
+          "desc": "前進中向上拉半個迴圈，再半滾回正，反方向且更高地飛出。",
+          "sides": true
+        },
+        {
+          "id": "power-loop",
+          "name": "Power Loop",
+          "desc": "前進中帶油門拉一個完整的垂直迴圈：下半圈給油、上半圈收油。",
+          "sides": false
+        },
+        {
+          "id": "orbit",
+          "name": "Orbit",
+          "desc": "繞灰樹半徑 8 m 飛兩圈，機頭一直對著樹。",
+          "sides": true
+        },
+        {
+          "id": "knife-edge",
+          "name": "Knife Edge",
+          "desc": "前飛中先稍微爬高，再把機身側立約 75°–85°（口語的 90°）穿過窄縫，靠慣性滑過（4AX 沒有升力，期間會往下掉），穿過後立刻回正。",
+          "sides": true
+        },
+        {
+          "id": "butter-knife",
+          "name": "Butter Knife",
+          "desc": "極低空（約 1.5 m）先稍微爬高，再側立約 85° 貼地滑過，下側的槳幾乎貼著地面，穿過後立刻回正。",
+          "sides": true
+        },
+        {
+          "id": "tic-toc",
+          "name": "Tic-Toc",
+          "desc": "原地讓 pitch 前後來回擺，每次擺動補油維持高度。",
+          "sides": false
+        },
+        {
+          "id": "rewind",
+          "name": "Rewind",
+          "desc": "高速前飛中猛拉機頭朝上並補一腳大油門煞住，接著用仰角推力沿原路線倒飛回去，機頭一直朝原方向。",
+          "sides": false
+        },
+        {
+          "id": "throw-back",
+          "name": "Throw Back",
+          "desc": "高速前飛接近目標時猛拉仰角並補大油門，把飛機往後上方甩回去。",
+          "sides": false
+        },
+        {
+          "id": "reverse-power-loop",
+          "name": "Reverse Power Loop",
+          "desc": "倒飛中推 Pitch 拉一個完整垂直迴圈：下半圈給油、上半圈收油，機尾一直朝前。",
+          "sides": false
+        },
+        {
+          "id": "sideways-power-loop",
+          "name": "Sideways Power Loop",
+          "desc": "像 Power Loop，但拉的時候帶一點 Roll，迴圈斜著（約 45°）翻過頂。",
+          "sides": true
+        },
+        {
+          "id": "corkscrew",
+          "name": "Corkscrew",
+          "desc": "斜著爬升時 Roll 帶 Yaw（和一點 Pitch），沿斜線像開瓶器緊密鑽一圈。",
+          "sides": true
+        },
+        {
+          "id": "wacky-roll",
+          "name": "Wacky Roll",
+          "desc": "仰頭衝高到快失速時，Roll 混 Yaw 做一圈斜軸滾翻。",
+          "sides": true
+        },
+        {
+          "id": "sideways-rewind",
+          "name": "Sideways Rewind",
+          "desc": "高速側飛接近時往反方向壓 Roll 並補油門煞住，再沿原線反向側飛回去。",
+          "sides": true
+        },
+        {
+          "id": "shove-it",
+          "name": "Shove-It",
+          "desc": "向側上方拋起，在空中無動力感地水平轉 360°，再接住。",
+          "sides": true
+        }
+      ]
+    },
+    {
+      "level": 4,
+      "name": "進階花式",
+      "skills": [
+        {
+          "id": "inverted-yaw-spin",
+          "name": "Inverted Yaw Spin",
+          "desc": "拋起後半滾到倒扣，收油門在倒扣狀態原地水平轉 360°，再翻回正立。",
+          "sides": true
+        },
+        {
+          "id": "juicy-flick",
+          "name": "Juicy Flick",
+          "desc": "拋起後半翻加 Yaw 甩尾，讓機頭瞬間倒轉回看來路，再反甩回正。",
+          "sides": true
+        },
+        {
+          "id": "matty-flip",
+          "name": "Matty Flip",
+          "desc": "前飛拉起後翻到倒扣，倒扣時機尾朝前倒退、往下看著穿過空隙，再拉完整圈改平。",
+          "sides": false
+        },
+        {
+          "id": "double-flip-matty",
+          "name": "Double Flip Matty",
+          "desc": "Matty Flip 的進階版：先連翻兩圈（720°），倒扣倒退穿過空隙後改平。",
+          "sides": false
+        },
+        {
+          "id": "roll-matty",
+          "name": "Roll Matty Flip",
+          "desc": "Matty Flip 倒扣倒退穿隙時，再加一圈 360° 側滾，然後拉完改平。",
+          "sides": true
+        },
+        {
+          "id": "rodeo-flip",
+          "name": "Rodeo Flip",
+          "desc": "Pitch 加 Roll 同時打（右桿推向斜角），沿 45° 斜軸翻一圈，像越過肩膀往後斜翻。",
+          "sides": true
+        },
+        {
+          "id": "hurricane-flip",
+          "name": "Hurricane Flip",
+          "desc": "Roll 與 Yaw 同時打滿（無 Pitch），在傾斜平面上高速旋一圈後停住。",
+          "sides": true
+        },
+        {
+          "id": "makita-flip",
+          "name": "Makita Flip",
+          "desc": "Pitch 與 Yaw 同時打（無 Roll），像電鑽一樣前後翻同時水平扭轉一圈。",
+          "sides": true
+        },
+        {
+          "id": "laser-flip",
+          "name": "Laser Flip",
+          "desc": "水平 Yaw 自旋疊加反方向的 Roll 翻滾，甩轉同時翻身回正。",
+          "sides": true
+        },
+        {
+          "id": "vanny-roll",
+          "name": "Vanny Roll",
+          "desc": "拋起時 Roll 一圈並混入 Yaw 甩動，做出帶斜軸甩感的滾翻再精準停住。",
+          "sides": true
+        },
+        {
+          "id": "sick-flip",
+          "name": "Sick Flip",
+          "desc": "拋起後猛打 Yaw 甩動，同時帶反向的 Roll／Pitch 斜翻，做出鞭甩感的不規則翻滾。",
+          "sides": true
+        },
+        {
+          "id": "knife-edge-roll",
+          "name": "Knife Edge Roll",
+          "desc": "側立滑行中滾一整圈 360°，精準停回側立，再回正。",
+          "sides": true
+        },
+        {
+          "id": "tidwell-flip",
+          "name": "Tidwell Flip",
+          "desc": "側立時打滿 Pitch 繞一圈；因為機身垂直地面，看起來像貼地水平甩一圈，再接回側立。",
+          "sides": true
+        },
+        {
+          "id": "knife-edge-back-flip",
+          "name": "Knife Edge Back Flip",
+          "desc": "側立滑過後回正，同時大油門猛拉後空翻一圈，再改出。",
+          "sides": true
+        }
+      ]
+    },
+    {
+      "level": 5,
+      "name": "組合與流暢度",
+      "skills": [
+        {
+          "id": "trippy-spin",
+          "name": "Trippy Spin",
+          "desc": "倒刷鍋：繞灰樹（半徑 5 m）兩圈，機頭朝外，推力往樹的方向傾約 70°——推力的水平分量拉著繞圈、垂直分量撐住高度（4AX 沒有升力），約 11.6 m/s。機頭本身上翹，加上鏡頭仰角就是往後、往上看著樹；鏡頭調到大角度（30°–35°）會比較容易。",
+          "sides": true
+        },
+        {
+          "id": "trippy-spin-direction-change",
+          "name": "Trippy Spin Direction Change",
+          "desc": "倒刷鍋繞一圈後，不離開圓周、直接反轉繞行方向再繞一圈。",
+          "sides": true
+        },
+        {
+          "id": "trippy-spin-front-flip",
+          "name": "Trippy Spin Front Flip",
+          "desc": "倒刷鍋中插入一圈前空翻，翻完立刻接回原本的倒置繞圈。",
+          "sides": true
+        },
+        {
+          "id": "trippy-spin-back-flip",
+          "name": "Trippy Spin Back Flip",
+          "desc": "倒刷鍋中插入一圈後空翻，翻完立刻接回原本的倒置繞圈。",
+          "sides": true
+        },
+        {
+          "id": "rubik-s-cube",
+          "name": "Rubik's Cube",
+          "desc": "高拋到滯空頂點，依序快打快收 Pitch → Yaw → Roll，三段直角轉體再改出。",
+          "sides": true
+        },
+        {
+          "id": "inverted-yaw-spin-tic-toc",
+          "name": "Inverted Yaw Spin Tic-Toc",
+          "desc": "先往上拋，翻成倒扣，在拋起與落下的過程中一邊平轉、一邊前後擺動 Pitch，最後翻回正立改出。4AX 倒扣時推力朝下，補油門只會加速下墜，所以靠拋起的高度完成。",
+          "sides": true
+        },
+        {
+          "id": "double-flip-inverted-yaw-spin",
+          "name": "Double Flip Inverted Yaw Spin",
+          "desc": "高拋後連續空翻停在倒扣頂點，倒扣水平轉一圈，再翻完改出。",
+          "sides": true
+        }
+      ]
+    }
+  ]
+}

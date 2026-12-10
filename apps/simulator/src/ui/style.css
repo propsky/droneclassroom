@@ -468,12 +468,66 @@ body.header-compact .header-timer .btn-ic {
 .level-btn.active > svg.ic {
   color: #fff;
 }
-/* V2 FPV 動作教練：開新分頁的入口，用品牌色框起來和一般關卡區分 */
+/* 選單上方的分頁：課程關卡｜V2 FPV 動作教練 */
+.level-tabs {
+  display: flex;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+.level-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  padding: var(--sp-2) var(--sp-3);
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.level-tab:hover {
+  color: var(--text-1);
+}
+.level-tab.active {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+.level-tab.pad-focus {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.level-selector-btns[hidden] {
+  display: none;
+}
+/* V2 FPV 動作教練的招式：品牌色框和一般關卡區分 */
+.level-v2-intro {
+  flex-basis: 100%;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  line-height: 1.5;
+}
 .level-v2-btn {
   border-color: var(--brand);
 }
 .level-v2-btn > svg.ic {
   color: var(--brand);
+}
+/* V2 在同一頁全螢幕打開（ui/v2Overlay.ts）：蓋住整個模擬器，包含 toast 以外的所有東西 */
+.v2-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-toast) - 1);
+  background: #1b1d21;
+}
+.v2-overlay iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+body.v2-open {
+  overflow: hidden;
 }
 /* 已完成勾勾（帳號模式 progress_sync / complete_ack）：綠色小勾靠右 */
 .level-btn .lvl-check {

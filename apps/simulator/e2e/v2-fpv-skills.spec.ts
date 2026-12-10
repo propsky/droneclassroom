@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 // 技巧的判定本身由 apps/fpv 的契約測試逐一驗證（每個技巧、每個方向）；這裡驗的是畫面、3D、時間軸接起來。
 // 平常只跑每一級挑一個；V2_ALL_SKILLS=1 跑全部 63 個（只在 Chromium，約 10 分鐘）。
 
-const V2 = 'http://localhost:5176/';
+const V2 = 'http://localhost:5176/v2/';
 
 /** apps/fpv/src/skills/catalog.ts 裡能飛的技巧（Coin Toss 等 3 個原專案標為「規劃中」，不能飛） */
 const ALL: readonly string[] = [
