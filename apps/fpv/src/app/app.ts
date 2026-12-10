@@ -161,6 +161,13 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
   const pause = createPauseControl(display, () => nextAttempt(), !!choice.skill && !startsAtOnce(location.search)); // P key + radio pause / reset; a maneuver waits for ▶
   const sound = createSoundDriver(storage, notice);
   let controllerWasReady = false;
+  // CREAFLY：鍵盤操作、還沒解鎖時按 Space＝解鎖並開始（選了招式會先停著等 ▶／P，學生常卡在這裡按了沒反應）。
+  // 已解鎖時（飛到一半按 P 暫停）不動，免得 Space 上鎖讓飛機掉下來。
+  let keyboardArmed = false;
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || e.repeat || isTyping(e) || inputType !== 'keyboard' || keyboardArmed || !pause.paused || display.replaying) return;
+    pause.set(false);
+  });
   window.addEventListener('keydown', (e) => { // a radio calibrated without an arm switch arms with Space
     if (e.code !== 'Space' || e.repeat || isTyping(e) || !input.armsWithKeyboard) return;
     e.preventDefault(); // Space would otherwise press the focused button
@@ -209,7 +216,14 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
       const flown = f.replaying || f.sticksBy !== 'pilot'; // replay and demo show the inputs they flew with, not the idle pilot's
       const shownArmed = flown ? f.sample.input.arm : live.armed;
       // CREAFLY：鍵盤操作、看的是自己在飛（不是示範或回放）時，畫面中間提示下一步
-      creaflyHint(keys && !flown && !pause.paused && !snap.wizard ? (!live.armed ? 'arm' : keys.frame.throttle < 0.05 ? 'throttle' : null) : null);
+      // 示範中（自動駕駛在飛，鍵盤不動作）：提示按 Space 換自己飛（training-controls 會切到自由練習）；
+      // 暫停中：提示按 Space 開始（上面的 keydown 會解除暫停）
+      keyboardArmed = !!keys && live.armed;
+      const watchingDemo = !!skill && session.mode === 'demo' && !f.replaying;
+      creaflyHint(!keys || snap.wizard || f.replaying ? null
+        : watchingDemo ? 'demo'
+          : pause.paused ? (live.armed ? null : 'paused')
+            : flown ? null : !live.armed ? 'arm' : keys.frame.throttle < 0.05 ? 'throttle' : null);
       connection(snap.connection, snap.selected);
       setText(source, keys ? `${t(snap.connection === 'Connected' ? (snap.borrowFrom ? 'app.inputBorrow' : 'app.inputUncal') : 'app.inputKeys')}${keys.gate.message ? ` | ${keys.gate.message}` : ''}` : t(canUseKeys ? 'app.inputLost' : 'app.inputRadio'));
       keyHelp(canUseKeys);

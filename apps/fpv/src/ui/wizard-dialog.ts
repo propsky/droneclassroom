@@ -7,7 +7,7 @@ import { armText } from './controller-panel';
 import { byId, guarded, h, setText } from './dom';
 
 const STEP_LABEL: Record<WizardStep, string> = {
-  range: t('wiz.step.range'), center: t('wiz.step.center'), throttle: 'Throttle', yaw: 'Yaw', pitch: 'Pitch', roll: 'Roll', arm: 'Arm',
+  range: t('wiz.step.range'), center: t('wiz.step.center'), throttle: t('axis.throttle'), yaw: t('axis.yaw'), pitch: t('axis.pitch'), roll: t('axis.roll'), arm: t('axis.arm'),
   pause: t('wiz.step.pause'), reset: t('wiz.step.reset'), confirm: t('wiz.step.confirm'),
 };
 

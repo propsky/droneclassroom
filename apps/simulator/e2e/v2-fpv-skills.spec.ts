@@ -63,7 +63,7 @@ test('鍵盤：Space arm、W 推油門，無人機離開起始點', async ({ pag
   await expect(alt).toContainText('m');
   await page.locator('#ext-canvas').click();
   await page.keyboard.press('Space');
-  await expect(page.locator('#osd-arm')).toHaveText(/^ARMED/);
+  await expect(page.locator('#osd-arm')).toHaveText(/^已解鎖/);
   const before = await alt.textContent();
   await page.keyboard.down('KeyW');
   await page.waitForTimeout(1500);
@@ -96,14 +96,14 @@ test('自由飛行：失焦回來先按 W，畫面中間會提示；按 Space �
   await page.waitForTimeout(1200);
   await page.keyboard.up('KeyW');
   await page.keyboard.up('ArrowUp');
-  await expect(arm).toHaveText(/^DISARMED/);
+  await expect(arm).toHaveText(/^未解鎖/);
   await expect(hint).toContainText('按 Space 解鎖');
 
   // 油門已被推高也一樣：按一次 Space 就 arm（油門歸零），提示換成「按住 W」
   await page.keyboard.press('Space');
-  await expect(arm).toHaveText(/^ARMED/);
+  await expect(arm).toHaveText(/^已解鎖/);
   await expect(hint).toContainText('按住 W');
-  await expect(page.locator('#osd-throttle')).toHaveText(/THR\s+0%/);
+  await expect(page.locator('#osd-throttle')).toHaveText(/油門\s+0%/);
 
   await page.keyboard.down('KeyW');
   await expect(hint).toBeHidden({ timeout: 3000 });
@@ -142,7 +142,7 @@ test('接上遙控器（假的 getGamepads）：顯示已連線、跳出「尚�
     });
   });
   await page.goto(`${V2}?lang=zh-TW&skill=hover&mode=practice&start=1`);
-  await expect(page.locator('#conn-pill')).toHaveText('Connected');
+  await expect(page.locator('#conn-pill')).toHaveText('已連線（未校正）');
   await expect(page.locator('#conn-device')).toContainText('Pocket');
   const prompt = page.locator('dialog.cal-prompt');
   await expect(prompt).toHaveAttribute('open', '');

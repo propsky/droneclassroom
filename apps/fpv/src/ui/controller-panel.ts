@@ -1,5 +1,5 @@
 import { displayName } from '../input/device-model';
-import { t } from '../i18n/i18n';
+import { t, tOr } from '../i18n/i18n';
 import type { InputController, InputSnapshot } from '../input/input-controller';
 import { MAX_DEADZONE, type ArmBinding } from '../input/profile';
 import { SLOW_INTERVAL_MS } from '../input/rate-meter';
@@ -47,13 +47,13 @@ export function createControllerPanel(input: InputController) {
   for (const n of STICK_CHANNELS) {
     selects[n]!.addEventListener('change', () => run(() => input.editChannel(n, { index: Number(selects[n]!.value) })));
     inverts[n]!.addEventListener('change', () => run(() => input.editChannel(n, { inverted: inverts[n]!.checked })));
-    mapping.append(h('span', {}, n), selects[n]!, h('label', {}, inverts[n]!, t('ctrl.invert')));
+    mapping.append(h('span', {}, t(`axis.${n}`)), selects[n]!, h('label', {}, inverts[n]!, t('ctrl.invert')));
   }
 
   root.append(
-    h('div', {}, h('h2', {}, t('ctrl.title')), device, h('div', {}, `${t('ctrl.status')} `, conn), h('div', {}, `${t('ctrl.rate')} `, rate), h('div', {}, 'Arm ', armInfo), h('div', {}, bindInfo), h('div', {}, calibrate, ' ', clear), borrowRow),
+    h('div', {}, h('h2', {}, t('ctrl.title')), device, h('div', {}, `${t('ctrl.status')} `, conn), h('div', {}, `${t('ctrl.rate')} `, rate), h('div', {}, `${t('axis.arm')} `, armInfo), h('div', {}, bindInfo), h('div', {}, calibrate, ' ', clear), borrowRow),
     h('div', { class: 'raw' }, h('h2', {}, t('ctrl.raw')), axes, buttons),
-    h('div', {}, h('h2', {}, t('ctrl.mapping')), mapping, h('label', {}, 'Deadzone ', deadzone)),
+    h('div', {}, h('h2', {}, t('ctrl.mapping')), mapping, h('label', {}, `${t('ctrl.deadzone')} `, deadzone)),
   );
   byId('messages').append(msg); // always visible, whatever settings tab is open
 
@@ -67,7 +67,7 @@ export function createControllerPanel(input: InputController) {
       device.replaceChildren(h('option', { value: '' }, t(snap.devices.length ? 'ctrl.choose' : 'ctrl.none')), ...snap.devices.map((d) => h('option', { value: d.id }, t('ctrl.device', { name: d.name, axes: d.axes, buttons: d.buttons }))));
     }
     if (document.activeElement !== device) device.value = snap.selected ?? '';
-    setText(conn, snap.connection);
+    setText(conn, tOr(`conn.${snap.connection}`, snap.connection));
     setText(rate, !snap.rate ? (snap.raw ? t('ctrl.measuring') : '—') : `${t('ctrl.hz', { hz: snap.rate.hz.toFixed(0), ms: snap.rate.meanIntervalMs.toFixed(1) })}${snap.rate.slow ? t('ctrl.slow', { ms: SLOW_INTERVAL_MS }) : ''}`);
     rate.classList.toggle('err', !!snap.rate?.slow);
     setText(armInfo, snap.profile && !snap.profile.arm ? t('ctrl.armKeyboard') : armText(snap.profile?.arm));

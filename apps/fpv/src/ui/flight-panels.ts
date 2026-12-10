@@ -1,4 +1,3 @@
-import { FLIGHT_MODE_LABEL } from '../fc/level';
 import { t } from '../i18n/i18n';
 import { collisionRadiusM, DEFAULT_DRONE, GRAVITY, type DroneSpec } from '../config/drone';
 import { ceilingAt, type Arena } from '../physics/arena';
@@ -8,6 +7,7 @@ import { DEG, length, scale, vec3 } from '../math/vec3';
 import type { GoggleSettings } from '../render/scene-view';
 import type { FlightSample } from '../sim/sample';
 import { createGoggleOsd } from './goggle-osd';
+import { flightModeName } from './mode-difficulty';
 import { byId, h, setText } from './dom';
 
 const fmt = (v: number, digits = 0) => (Object.is(Math.round(v), -0) ? 0 : v).toFixed(digits);
@@ -43,7 +43,7 @@ export function createFlightPanels() {
   const tilt = h('td', { colspan: 3 });
   const vertical = h('td', { colspan: 3 });
   byId('causal').append(
-    h('tr', {}, h('th'), h('th', {}, 'pitch'), h('th', {}, 'roll'), h('th', {}, 'yaw')),
+    h('tr', {}, h('th'), h('th', {}, t('axis.pitch')), h('th', {}, t('axis.roll')), h('th', {}, t('axis.yaw'))),
     ...rows.map((label, i) => h('tr', {}, h('th', {}, label), ...cells[i]!)),
     h('tr', {}, h('th', {}, t('causal.tilt')), tilt),
     h('tr', {}, h('th', {}, t('causal.vertical')), vertical),
@@ -79,10 +79,11 @@ export function createFlightPanels() {
     setText(tiltEl, `${fmt(r.tilt)}°`);
     setText(thrust, `${fmt(r.thrust, 1)} N`);
 
-    setText(osd.throttle, `THR ${fmt(s.input.throttle * 100)}%`);
-    setText(osd.alt, `ALT ${fmt(r.altitude, 1)} m`);
-    setText(osd.arm, `${armed ? 'ARMED' : 'DISARMED'} · ${FLIGHT_MODE_LABEL[s.input.mode].toUpperCase()}`);
-    setText(osd.rot, `ROT ${fmt(Math.abs(s.rotation.pitch - rotation0))}°  TILT ${fmt(r.tilt)}°`);
+    // CREAFLY：OSD 文字可翻譯（繁中：油門、高度、已解鎖…；原作固定英文）
+    setText(osd.throttle, `${t('osd.thr')} ${fmt(s.input.throttle * 100)}%`);
+    setText(osd.alt, `${t('osd.alt')} ${fmt(r.altitude, 1)} m`);
+    setText(osd.arm, `${t(armed ? 'osd.armed' : 'osd.disarmed')} · ${flightModeName(s.input.mode).toUpperCase()}`);
+    setText(osd.rot, `${t('osd.rot')} ${fmt(Math.abs(s.rotation.pitch - rotation0))}°  ${t('osd.tilt')} ${fmt(r.tilt)}°`);
     setText(osd.time, `${(s.t / 1000).toFixed(1)} s`);
 
     overlay.hidden = !s.state.crashed;

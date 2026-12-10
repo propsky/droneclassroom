@@ -147,4 +147,11 @@ export const EN_CORE: CoreTable = {
   'drone.hoverMismatch': "Hover throttle does not fit the thrust-to-weight: with it, hover should be about {lo}–{hi}%",
   'drone.tooSlow': "Top speed too high: this thrust reaches about {max} km/h at most",
   'settings.wind': "Wind setting invalid (speed 0–15 m/s; from head, tail, left or right)",
+  // CREAFLY：翻滾類招式的中文名
+  'maneuver.roll.name': "Roll",
+  'maneuver.double-roll.name': "Double Roll",
+  'maneuver.frontflip.name': "Frontflip",
+  'maneuver.double-backflip.name': "Double Backflip",
+  'maneuver.half-yaw.name': "Half Yaw",
+  'maneuver.yaw-spin.name': "Yaw Spin",
 };

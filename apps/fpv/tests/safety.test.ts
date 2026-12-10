@@ -18,7 +18,7 @@ describe('ArmGate', () => {
     const gate = new ArmGate();
     const state = gate.update(ok(frame(true)));
     expect(state.armed).toBe(false);
-    expect(state.message).toMatch(/OFF/);
+    expect(state.message).toMatch(/「關」/); // CREAFLY：繁中改成「開／關」
     gate.update(ok(frame(false)));
     expect(gate.update(ok(frame(true))).armed).toBe(true);
   });

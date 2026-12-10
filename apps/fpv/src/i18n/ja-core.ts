@@ -147,4 +147,11 @@ export const JA_CORE: CoreTable = {
   'drone.hoverMismatch': "ホバリングスロットルが推力重量比と合いません：この比ならおよそ {lo}〜{hi}%",
   'drone.tooSlow': "最高速度が高すぎます：この推力では約 {max} km/h まで",
   'settings.wind': "風の設定が無効です（風速 0〜15 m/s、向き：前／後／左／右）",
+  // CREAFLY：翻滾類招式的中文名
+  'maneuver.roll.name': "Roll",
+  'maneuver.double-roll.name': "Double Roll",
+  'maneuver.frontflip.name': "Frontflip",
+  'maneuver.double-backflip.name': "Double Backflip",
+  'maneuver.half-yaw.name': "Half Yaw",
+  'maneuver.yaw-spin.name': "Yaw Spin",
 };

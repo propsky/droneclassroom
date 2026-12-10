@@ -13,8 +13,8 @@ describe('flight mode difficulty', () => {
 
   it('every mode in the menu shows its stars', () => {
     expect(stars(3.5)).toBe('★★★½');
-    expect(modeOption('dji-p')).toBe('DJI P ★');
-    expect(modeOption('acro')).toBe('Acro ★★★★');
+    expect(modeOption('dji-p')).toBe('DJI P 定位 ★'); // CREAFLY：繁中名稱
+    expect(modeOption('acro')).toBe('手動 ★★★★');
     for (const m of FLIGHT_MODES) expect(modeOption(m)).toMatch(/★/);
   });
 

@@ -91,6 +91,8 @@ export function createTrainingControls(onChange: (c: TrainingChoice) => void, pr
   window.addEventListener('keydown', (e) => {
     const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
     if (n >= 0 && choice.skill && !isTyping(e) && !e.repeat) set({ mode: MODES[n]! }); // a mode the skill lacks becomes practice
+    // CREAFLY：看示範時按 Space（鍵盤的 arm）＝換自己飛：切到自由練習，這一下同時 arm
+    if (e.code === 'Space' && choice.skill && choice.mode === 'demo' && !isTyping(e) && !e.repeat) set({ mode: 'practice' });
   });
   sync();
   shareable();

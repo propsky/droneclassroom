@@ -6,6 +6,7 @@ import type { Progress } from '../training/progress';
 import { sidesStatus } from '../training/side-rotation';
 import { sideName } from '../drills/text';
 import { videoLinks } from './video-links';
+import { flightModeName } from './mode-difficulty';
 import type { DrillSide } from '../drills/types';
 
 const KIND_ICON: Record<SkillKind, string> = { path: '◎', rotation: '⟳', mixed: '◐' };
@@ -45,7 +46,7 @@ function progressSummary(s: SkillEntry, progress: Progress): string {
   const parts = (['angle', 'acro'] as const).map((mode) => {
     const status = sidesStatus(progress, s.id, sides, mode);
     if (status.each.every((e) => !e.progress)) return null;
-    const label = mode === 'angle' ? 'Angle' : 'Acro';
+    const label = flightModeName(mode);
     if (status.passed) return `${label} ✓`;
     const each = status.each.map(({ side, progress: p }) => {
       const last = p?.recent.slice(-5) ?? [];

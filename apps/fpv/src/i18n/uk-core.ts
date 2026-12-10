@@ -147,4 +147,11 @@ export const UK_CORE: CoreTable = {
   'drone.hoverMismatch': "Газ зависання не відповідає тязі/вазі: має бути приблизно {lo}–{hi}%",
   'drone.tooSlow': "Завелика швидкість: ця тяга дає щонайбільше ~{max} км/год",
   'settings.wind': "Неправильний вітер (0–15 м/с; спереду, ззаду, зліва чи справа)",
+  // CREAFLY：翻滾類招式的中文名
+  'maneuver.roll.name': "Roll",
+  'maneuver.double-roll.name': "Double Roll",
+  'maneuver.frontflip.name': "Frontflip",
+  'maneuver.double-backflip.name': "Double Backflip",
+  'maneuver.half-yaw.name': "Half Yaw",
+  'maneuver.yaw-spin.name': "Yaw Spin",
 };

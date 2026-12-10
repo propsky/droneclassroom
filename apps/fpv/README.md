@@ -9,6 +9,8 @@
 > - 不收集使用統計：`src/config/usage.ts` 的 GA4 ID 改成 `null`（學生資料不送第三方）。
 > - 右下「!」不放原作者的 Google 表單回報連結；沒有贊助連結時不顯示「贊助與社群」（`src/main.ts`、`src/ui/sponsor.ts`）。
 > - 沒指定語言時一律繁中（原版依瀏覽器語言、預設英文）。
+> - 繁中改成口語中文：招式名稱（專有名詞保留英文在括號，方便查影片）、Roll／Pitch／Yaw → 橫滾／俯仰／偏航、arm → 解鎖、飛控模式（自穩、半自穩、手動…）、OSD、視角、連線狀態、通道名稱。原作寫死英文的地方改成翻譯鍵，其他語言顯示不變。
+> - 鍵盤：看示範時按 Space＝換自己飛（切到自由練習並解鎖）；練習暫停中、還沒解鎖時按 Space＝解鎖並開始。畫面中間會提示（`src/app/app.ts`、`src/ui/training-controls.ts`）。
 > - 畫面從 three.js 改寫成 **Babylon.js**（和模擬器同一個引擎，`src/render/`）：兩個畫面共用一張全視窗 WebGL 畫布（各畫在自己面板的 viewport），PBR 材質＋ACES 色調、空曠草地用模擬器的 HDR 天空與環境反射、更細的 5 吋穿越機（碳纖機架、馬達鐘、三葉槳會依推力轉、高速時變成槳盤）。場地、障礙物、碰撞外形、標記、軌跡與分析圖層的位置和顏色都和原作一致；物理、判定、技巧完全沒動。
 > - 左上加「← CREAFLY」：內嵌時（`?embed=1`）通知模擬器關掉 V2，直接開時回上一層；開發伺服器固定 5176、base `/v2/`。
 > - 產生 `public/skills.json`（能飛的 63 招、繁中名稱與說明；`src/skills/manifest.ts`），給模擬器的選單用；`tests/skills-manifest.test.ts` 檢查它和目錄一致（`UPDATE_MANIFEST=1 pnpm test` 重新產生）。

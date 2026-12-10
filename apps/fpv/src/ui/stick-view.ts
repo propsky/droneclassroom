@@ -101,7 +101,7 @@ export function createStickView(stickMode: () => StickMode): (frame: ControlFram
       trails[side] = trails[side].filter((p) => now - p.t <= TRAIL_MS);
       drawStick(canvases[side], trails[side], now, frame !== null, demoPoints?.[side] ?? null);
     }
-    setText(arm, armed ? 'ARMED' : 'DISARMED');
+    setText(arm, t(armed ? 'osd.armed' : 'osd.disarmed'));
     arm.classList.toggle('armed', armed);
   };
 }

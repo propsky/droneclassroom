@@ -24,7 +24,7 @@
     <span class="spacer"></span>
     <span id="sound-controls" class="sound"></span>
     <span id="fps" class="muted" data-i18n-title="top.fpsTitle"></span>
-    <span id="conn-pill" class="pill">Disconnected</span>
+    <span id="conn-pill" class="pill">未連線</span>
     <span id="conn-device" class="muted"></span>
   </header>
 
@@ -46,7 +46,7 @@
       <div id="replay-badge" class="replay-badge" role="button" data-i18n-title="app.badgeTitle" hidden></div>
       <div id="crash-overlay" class="overlay" hidden>
         <p id="crash-reason"></p>
-        <button id="reset-btn">Reset（R）</button>
+        <button id="reset-btn" data-i18n="ext.resetBtn">重來（R）</button>
       </div>
     </section>
     <div class="splitter" id="views-split" data-i18n-title="split.title"></div>
@@ -66,13 +66,13 @@
         </span>
         <span class="sep"></span>
         <details id="trail-menu" class="menu"></details>
-        <label><input id="show-ghosts" type="checkbox"> Ghost</label><!-- CREAFLY：預設關（原版開），自由飛行一轉向就疊滿殘影 -->
+        <label><input id="show-ghosts" type="checkbox"> <span data-i18n="ext.ghosts">Ghost</span></label><!-- CREAFLY：預設關（原版開），自由飛行一轉向就疊滿殘影 -->
         <label data-i18n-title="ext.spreadTitle"><input id="ghost-spread" type="checkbox"> <span data-i18n="ext.spread">展開</span></label>
         <label data-i18n-title="ext.noseTitle"><input id="show-nose" type="checkbox" checked> <span data-i18n="ext.nose">機頭</span></label>
       </div>
       <div id="key-help" class="key-help" hidden></div>
       <dl id="ext-readout" class="readout"></dl>
-      <button id="reset-corner" class="corner" data-i18n-title="ext.resetTitle">Reset（R）</button>
+      <button id="reset-corner" class="corner" data-i18n-title="ext.resetTitle" data-i18n="ext.resetBtn">重來（R）</button>
     </section>
   </div>
 

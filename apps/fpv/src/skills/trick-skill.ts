@@ -22,7 +22,7 @@ export function trickSkill(def: TrickDef): Skill {
     id: def.id,
     level: def.level,
     kind: def.kind,
-    name: () => def.name,
+    name: () => tOr(`skill.${def.id}.name`, def.name), // CREAFLY：中文名（原作顯示英文）
     description: () => tOr(`skill.${def.id}.desc`, ''),
     modes: ['demo', 'practice'],
     sides: def.sides,

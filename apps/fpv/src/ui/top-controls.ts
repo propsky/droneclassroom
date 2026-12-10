@@ -1,3 +1,4 @@
+import { tOr } from '../i18n/i18n';
 import { FLIGHT_MODES, type FlightMode } from '../fc/level';
 import { modeOption } from './mode-difficulty';
 import { byId, h, isTyping, setText } from './dom';
@@ -53,7 +54,7 @@ export function createConnectionView(): (connection: string, device: string | nu
   const pill = byId('conn-pill');
   const name = byId('conn-device');
   return (connection, device) => {
-    setText(pill, connection);
+    setText(pill, tOr(`conn.${connection}`, connection)); // CREAFLY：繁中狀態名（CSS class 仍用英文狀態）
     pill.className = `pill ${connection}`;
     setText(name, device ?? '');
   };
