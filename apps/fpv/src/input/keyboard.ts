@@ -35,9 +35,16 @@ export class KeyboardSticks {
     return HANDLED.has(code);
   }
 
-  /** Space toggles arm once per press (key repeat ignored). */
+  /**
+   * Space toggles arm once per press (key repeat ignored).
+   * CREAFLY：鍵盤 arm 時先把油門歸零。原版要求油門 < 5% 才能 arm，先按了 W 的學生會被拒絕，
+   * 還得 S 拉到底、Space 按兩次（先關再開）才飛得起來。遙控器的 arm 規則不變（arm-gate.ts）。
+   */
   keyDown(code: string): void {
-    if (code === 'Space' && !this.down.has(code)) this.arm = !this.arm;
+    if (code === 'Space' && !this.down.has(code)) {
+      this.arm = !this.arm;
+      if (this.arm) this.throttle = 0;
+    }
     if (HANDLED.has(code)) this.down.add(code);
   }
 

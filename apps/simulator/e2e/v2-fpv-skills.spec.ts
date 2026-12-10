@@ -63,13 +63,54 @@ test('鍵盤：Space arm、W 推油門，無人機離開起始點', async ({ pag
   await expect(alt).toContainText('m');
   await page.locator('#ext-canvas').click();
   await page.keyboard.press('Space');
-  await expect(page.locator('#osd-arm')).toContainText('ARMED');
+  await expect(page.locator('#osd-arm')).toHaveText(/^ARMED/);
   const before = await alt.textContent();
   await page.keyboard.down('KeyW');
   await page.waitForTimeout(1500);
   await page.keyboard.up('KeyW');
   await page.waitForTimeout(1000);
   await expect(alt).not.toHaveText(before ?? '');
+  expect(errors).toEqual([]);
+});
+
+// 使用者回報：切走再回來（失焦會 disarm）、先按 W 和方向鍵 → 不會動，Space 也 arm 不起來（油門已被 W 推高）
+test('自由飛行：失焦回來先按 W，畫面中間會提示；按 Space 就能 arm，再按 W 起飛', async ({ page, context }) => {
+  const errors = watchErrors(page);
+  await page.goto(`${V2}?lang=zh-TW`);
+  await page.locator('dialog#about .actions button').click();
+  const hint = page.locator('#creafly-key-hint');
+  const arm = page.locator('#osd-arm');
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText('按 Space 解鎖');
+
+  const other = await context.newPage();
+  await other.goto('about:blank');
+  await other.bringToFront();
+  await page.waitForTimeout(300);
+  await page.bringToFront();
+  await page.locator('#ext-canvas').click();
+
+  // 還沒 arm：W 和方向鍵都不會讓它飛，提示一直在
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(1200);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('ArrowUp');
+  await expect(arm).toHaveText(/^DISARMED/);
+  await expect(hint).toContainText('按 Space 解鎖');
+
+  // 油門已被推高也一樣：按一次 Space 就 arm（油門歸零），提示換成「按住 W」
+  await page.keyboard.press('Space');
+  await expect(arm).toHaveText(/^ARMED/);
+  await expect(hint).toContainText('按住 W');
+  await expect(page.locator('#osd-throttle')).toHaveText(/THR\s+0%/);
+
+  await page.keyboard.down('KeyW');
+  await expect(hint).toBeHidden({ timeout: 3000 });
+  // 按住 W 直到離地（機器忙時幀率低，用輪詢不用固定等待）
+  const alt = async () => Number((await page.locator('#osd-alt').innerText()).match(/[\d.]+/)?.[0]);
+  await expect.poll(alt, { timeout: 15_000 }).toBeGreaterThan(0.5);
+  await page.keyboard.up('KeyW');
   expect(errors).toEqual([]);
 });
 

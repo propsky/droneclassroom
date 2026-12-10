@@ -117,6 +117,10 @@ export const ZH_UI = {
   'keys.flightMode': "飛控模式 DJI P／DJI S／DJI A／Angle／Horizon／Acro",
   'keys.layout': "交換左右視角",
   'keys.modes': '示範／分段／自由練習',
+  // CREAFLY：鍵盤起飛提示（畫面中間）
+  'creafly.hintArm': '按 Space 解鎖（arm），再按住 W 加油門起飛',
+  'creafly.hintThrottle': '已解鎖：按住 W 加油門起飛',
+  'creafly.hintKeys': '方向鍵：前後左右　A / D：轉向　S：減油門　P：暫停',
   'layout.external': "外部｜Goggle",
   'layout.goggle': "Goggle｜外部",
 

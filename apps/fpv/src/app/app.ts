@@ -31,6 +31,7 @@ import { createCalibrationPrompt } from '../ui/calibration-prompt';
 import { Display } from './display';
 import type { InputController } from '../input/input-controller';
 import { createKeyboardInput } from './keyboard-input';
+import { createCreaflyKeyHint } from '../ui/creafly-key-hint';
 import { createPauseControl } from './pause-control';
 import { createSoundDriver } from './sound-driver';
 import { Session } from '../training/session';
@@ -148,6 +149,7 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
   const calPrompt = createCalibrationPrompt(input);
   const [sticks, panels, ruler] = [createStickView(stickMode), createFlightPanels(), createAltitudeRuler()];
   const [metrics, keyHelp, keyboard] = [createMetricsBar(), createKeyHelp(), createKeyboardInput()];
+  const creaflyHint = createCreaflyKeyHint(); // CREAFLY：鍵盤起飛提示
   const [source, badge, connection, fps] = [byId('input-source'), byId('replay-badge'), createConnectionView(), createFpsCounter()] as const;
   badge.addEventListener('click', (e) => { // the "paused" (or replay) badge plays / pauses like ▶ and P
     e.stopPropagation();
@@ -206,6 +208,8 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
       // Replay and demo show the arm state they flew with; live shows the gate (a paused sample can be stale).
       const flown = f.replaying || f.sticksBy !== 'pilot'; // replay and demo show the inputs they flew with, not the idle pilot's
       const shownArmed = flown ? f.sample.input.arm : live.armed;
+      // CREAFLY：鍵盤操作、看的是自己在飛（不是示範或回放）時，畫面中間提示下一步
+      creaflyHint(keys && !flown && !pause.paused && !snap.wizard ? (!live.armed ? 'arm' : keys.frame.throttle < 0.05 ? 'throttle' : null) : null);
       connection(snap.connection, snap.selected);
       setText(source, keys ? `${t(snap.connection === 'Connected' ? (snap.borrowFrom ? 'app.inputBorrow' : 'app.inputUncal') : 'app.inputKeys')}${keys.gate.message ? ` | ${keys.gate.message}` : ''}` : t(canUseKeys ? 'app.inputLost' : 'app.inputRadio'));
       keyHelp(canUseKeys);

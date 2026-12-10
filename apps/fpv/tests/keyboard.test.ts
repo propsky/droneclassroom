@@ -43,6 +43,24 @@ describe('keyboard fallback', () => {
     expect(gate.update(ctx(20)).armed).toBe(false);
   });
 
+  it('CREAFLY: Space arms from zero throttle, even after W was pressed first', () => {
+    const k = new KeyboardSticks();
+    const gate = new ArmGate();
+    const ctx = (frame: ReturnType<KeyboardSticks['frame']>) => ({ frame, connected: true, calibrated: true, pageActive: true });
+    k.keyDown('KeyW');
+    const up = tick(k, 0, 1000);
+    expect(up.throttle).toBeGreaterThan(0.3); // W before arming: throttle stays up
+    expect(gate.update(ctx(up)).armed).toBe(false); // the gate sees the switch OFF, as every frame in the app
+    k.keyUp('KeyW');
+    k.keyDown('Space');
+    const f = k.frame(1010);
+    expect(f.throttle).toBe(0);
+    expect(gate.update(ctx(f)).armed).toBe(true);
+    k.keyUp('Space');
+    k.keyDown('KeyW');
+    expect(tick(k, 1010, 500).throttle).toBeGreaterThan(0.2); // and W raises it again from there
+  });
+
   it('losing focus releases keys and disarms', () => {
     const k = new KeyboardSticks();
     k.keyDown('Space');

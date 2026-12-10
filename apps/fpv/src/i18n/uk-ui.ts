@@ -118,6 +118,9 @@ export const UK_UI: UiTable = {
   'keys.flightMode': "Режим польоту DJI P / DJI S / DJI A / Angle / Horizon / Acro",
   'keys.layout': "Поміняти види місцями",
   'keys.modes': 'Демо / покроково / вільна практика',
+  'creafly.hintArm': 'Натисніть Space, щоб увімкнути arm, потім утримуйте W, щоб додати газ і злетіти',
+  'creafly.hintThrottle': 'Arm увімкнено: утримуйте W, щоб додати газ і злетіти',
+  'creafly.hintKeys': 'Стрілки: рух · A / D: поворот · S: менше газу · P: пауза',
   'layout.external': "Зовнішній | Goggle",
   'layout.goggle': "Goggle | Зовнішній",
 

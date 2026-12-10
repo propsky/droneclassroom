@@ -118,6 +118,9 @@ export const EN_UI: UiTable = {
   'keys.flightMode': "Flight mode DJI P/DJI S/DJI A/Angle/Horizon/Acro",
   'keys.layout': "Swap the two views",
   'keys.modes': 'Demo/step-by-step/free practice',
+  'creafly.hintArm': 'Press Space to arm, then hold W to add throttle and take off',
+  'creafly.hintThrottle': 'Armed: hold W to add throttle and take off',
+  'creafly.hintKeys': 'Arrows: move · A / D: turn · S: less throttle · P: pause',
   'layout.external': "External | Goggle",
   'layout.goggle': "Goggle | External",
 

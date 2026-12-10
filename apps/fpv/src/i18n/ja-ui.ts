@@ -118,6 +118,9 @@ export const JA_UI: UiTable = {
   'keys.flightMode': "フライトモード DJI P／DJI S／DJI A／Angle／Horizon／Acro",
   'keys.layout': "左右の視点を入れ替え",
   'keys.modes': 'デモ／段階／フリー練習',
+  'creafly.hintArm': 'Space で arm し、W を押し続けてスロットルを上げると離陸します',
+  'creafly.hintThrottle': 'arm 済み：W を押し続けてスロットルを上げると離陸します',
+  'creafly.hintKeys': '矢印キー：前後左右　A / D：旋回　S：スロットルを下げる　P：一時停止',
   'layout.external': "外部｜Goggle",
   'layout.goggle': "Goggle｜外部",
 
