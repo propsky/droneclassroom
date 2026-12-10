@@ -1,0 +1,58 @@
+name: 重播確定性
+
+# 伺服器重播驗證（J-01/J-02）靠「同樣輸入、每個引擎算出一模一樣的結果」：Node（V8）≡ iPad Safari（JavaScriptCore）。
+# 要 macOS 的 jsc，而 GitHub 的 macOS runner 常排不到（排 15 分鐘沒分到就整個 CI 紅燈），
+# 所以從 ci.yml 拆出來，只在會影響重播結果的檔案改動時才跑：core/、重播腳本、shared、依賴版本、這個檔案本身。
+# 其他改動（V2、介面、老師端…）不跑；要手動跑可在 Actions 按 Run workflow。
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - apps/simulator/src/core/**
+      - apps/simulator/scripts/**
+      - apps/simulator/package.json
+      - packages/shared/**
+      - pnpm-lock.yaml
+      - .github/workflows/determinism.yml
+  pull_request:
+    paths:
+      - apps/simulator/src/core/**
+      - apps/simulator/scripts/**
+      - apps/simulator/package.json
+      - packages/shared/**
+      - pnpm-lock.yaml
+      - .github/workflows/determinism.yml
+  workflow_dispatch:
+
+concurrency:
+  group: determinism-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  determinism:
+    name: 重播確定性（V8 ≡ JavaScriptCore）
+    # 跨引擎比對要 jsc（iPad Safari 的引擎）。macOS 系統內建 /System/Library/Frameworks/JavaScriptCore.framework，
+    # Linux runner 沒有現成可信的 jsc，所以這個 job 跑在 macOS（分鐘數較貴，但整個 job 只要一兩分鐘）。
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安裝
+        run: pnpm install --frozen-lockfile
+
+      - name: 確認有 jsc（找不到時腳本只會警告並略過跨引擎比對，這裡改成直接失敗）
+        run: test -x /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc || test -x /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
+
+      - name: verify:determinism
+        run: pnpm --filter @creafly/simulator verify:determinism

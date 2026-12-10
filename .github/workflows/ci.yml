@@ -1,6 +1,7 @@
 name: CI
 
-# 推上 main（= 正式部署）前後的擋關：型別、單元測試、架構規則、重播確定性。
+# 推上 main（= 正式部署）前後的擋關：型別、單元測試、架構規則。
+# 重播確定性（V8 ≡ JavaScriptCore，要 macOS）在 determinism.yml，只在重播物理相關檔案改動時跑。
 # Pages 與 deploy-api 不等這裡的結果；紅燈代表剛推上去的東西要馬上修。
 # 不使用任何 secret，也不碰正式資料庫。
 on:
@@ -92,30 +93,3 @@ jobs:
       - name: pytest
         working-directory: apps/api
         run: uv run pytest -q
-
-  determinism:
-    name: 重播確定性（V8 ≡ JavaScriptCore）
-    # 跨引擎比對要 jsc（iPad Safari 的引擎）。macOS 系統內建 /System/Library/Frameworks/JavaScriptCore.framework，
-    # Linux runner 沒有現成可信的 jsc，所以這個 job 跑在 macOS（分鐘數較貴，但整個 job 只要一兩分鐘）。
-    runs-on: macos-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: 安裝
-        run: pnpm install --frozen-lockfile
-
-      - name: 確認有 jsc（找不到時腳本只會警告並略過跨引擎比對，這裡改成直接失敗）
-        run: test -x /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc || test -x /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
-
-      - name: verify:determinism
-        run: pnpm --filter @creafly/simulator verify:determinism
