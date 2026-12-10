@@ -1,5 +1,6 @@
 import { vec3, type Vec3 } from '../math/vec3';
 import { FIGURE8, onHill, roadDistance } from './figure8';
+import { mixedShape, treeColliders, type TreeLook, type TreeShape } from './tree-shape';
 
 /**
  * Solid things in a venue. The simulator collides with them and the renderer draws them from the
@@ -9,7 +10,11 @@ export type ObstacleName = 'tree' | 'balloon' | 'drum' | 'truck'; // shown in th
 /** `vel`: a moving obstacle's velocity (m/s), so a hit counts the closing speed. */
 export type Obstacle =
   | { kind: 'cylinder'; center: Vec3; axis: Vec3; radius: number; halfLength: number; name: ObstacleName; vel?: Vec3 }
-  | { kind: 'sphere'; center: Vec3; radius: number; name: ObstacleName; vel?: Vec3 };
+  | { kind: 'sphere'; center: Vec3; radius: number; name: ObstacleName; vel?: Vec3 }
+  /** 軸對齊的橢球（x、z 半徑相同，所以樹轉向不影響它的形狀）。 */
+  | { kind: 'ellipsoid'; center: Vec3; radii: Vec3; name: ObstacleName; vel?: Vec3 }
+  /** 繞垂直軸的旋轉體：`outline` 是 (半徑, 離 `base` 的高度) 的封閉多邊形，頭尾在軸上（針葉樹冠）。 */
+  | { kind: 'lathe'; base: Vec3; outline: readonly (readonly [number, number])[]; maxRadius: number; name: ObstacleName; vel?: Vec3 };
 
 export interface Tree { x: number; z: number; height: number; canopy: number; color: string }
 export interface Balloon { center: Vec3; radius: number; colors: readonly string[] }
@@ -111,13 +116,14 @@ export const DRUMS: readonly Drum[] = [
   { center: vec3(-41, 5, -41), axis: vec3(Math.SQRT1_2, 0, Math.SQRT1_2), radius: 5, height: 3 },
 ];
 
-const treeObstacles = (t: Tree): Obstacle[] => [
-  { kind: 'cylinder', center: vec3(t.x, t.height * 0.15, t.z), axis: UP, radius: 0.35, halfLength: t.height * 0.15, name: 'tree' },
-  { kind: 'cylinder', center: vec3(t.x, t.height * 0.6, t.z), axis: UP, radius: t.canopy, halfLength: t.height * 0.4, name: 'tree' },
+/** 草地上會撞到的樹，跟畫面怎麼畫它們：中央十字是一層層的彩色針葉樹，其餘是照片葉片、針葉闊葉各半。 */
+export const TREE_GROUPS: readonly { trees: readonly Tree[]; shape: (t: Tree) => TreeShape; look: TreeLook }[] = [
+  { trees: CROSS_TREES, shape: () => 'conifer', look: 'plain' },
+  { trees: FIELD_TREES, shape: mixedShape, look: 'leafy' },
 ];
 
 export const GRASS_OBSTACLES: readonly Obstacle[] = [
-  ...[...CROSS_TREES, ...FIELD_TREES].flatMap(treeObstacles),
+  ...TREE_GROUPS.flatMap(({ trees, shape, look }) => trees.flatMap((t) => treeColliders(t, shape(t), look))),
   ...BALLOONS.map((b): Obstacle => ({ kind: 'sphere', center: b.center, radius: b.radius, name: 'balloon' })),
 ];
 

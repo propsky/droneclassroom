@@ -1,27 +1,16 @@
 import { Color3, Matrix, Mesh, MultiMaterial, PBRMaterial, Quaternion, TransformNode, Vector3, VertexData, CreateCylinderVertexData, type Material, type Scene } from '@babylonjs/core';
 import type { Tree } from '../physics/obstacles';
+import { BLOBS, CONIFER_TIERS, hash01, mixedShape, treeTurn, TRUNK_TOP, trunkRadius, type TreeLook, type TreeShape } from '../physics/tree-shape';
 import { cloneGeo, flatShaded, fromVertexData, hsl, linear, lit, mapPositions, merge, computeNormals, toHsl, toMesh, type Geo } from './bjs';
 import { loadMaps, TEXTURES } from './texture-assets';
 import { aspectOf, ASPECTS, broadleafCards, coniferCards, type Aspect } from './tree-leaves';
 
 /**
  * Low-poly trees drawn as instances (a few draw calls for all of them). A crown is built in unit
- * space — radius ≤ 1 across, height 0–1 — and each tree scales it by (canopy, height, canopy), so the
- * crown stays inside the collision canopy (radius `canopy`, from 0.2 × height to the top).
+ * space — radius ≤ 1 across, height 0–1 — and each tree scales it by (canopy, height, canopy).
+ * 尺寸（錐的層、橢球團、樹幹）都來自 physics/tree-shape，碰撞體也從那裡長出來，撞到的就是看到的。
  */
-export type TreeShape = 'conifer' | 'broadleaf';
-
-/** Repeatable 0–1 noise from two numbers. */
-const hash01 = (a: number, b: number): number => {
-  const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
-  return s - Math.floor(s);
-};
-
-/** Half conifers, half broadleaf, picked from the position so a tree always keeps its kind. */
-export const mixedShape = (t: Tree): TreeShape => (hash01(t.x, t.z) < 0.5 ? 'conifer' : 'broadleaf');
-
-/** Trunk top as a fraction of the tree's height (the broadleaf trunk reaches into its crown). */
-const TRUNK_TOP: Record<TreeShape, number> = { conifer: 0.3, broadleaf: 0.5 };
+export { mixedShape, type TreeLook, type TreeShape };
 
 /** Vertex shade 0.55 (bottom) – 1 (top) over [lo, hi]: crowns darken underneath (multiplies the instance colour). */
 function shaded(g: Geo, lo: number, hi: number): Geo {
@@ -45,8 +34,7 @@ const rotY = (g: Geo, a: number) => mapPositions(g, (x, y, z) => [x * Math.cos(a
 
 /** Four stacked, rough cone tiers from 0.2 to 1 (a spruce / pine). */
 function coniferCrown(): Geo {
-  const tiers = [0, 1, 2, 3].map((k) => {
-    const [base, tall, radius] = [0.2 + k * 0.18, 0.34 - k * 0.03, 1 - k * 0.2];
+  const tiers = CONIFER_TIERS.map(([base, tall, radius], k) => {
     const g = fromVertexData(VertexData.CreateCylinder({ height: tall, diameterTop: 0, diameterBottom: 2 * radius, tessellation: 9, subdivisions: 1 }));
     rotY(g, k * 0.7);
     mapPositions(g, (x, y, z) => [x, y + base + tall / 2, z]);
@@ -54,16 +42,6 @@ function coniferCrown(): Geo {
   });
   return flatShaded(roughen(merge(tiers), 0.12));
 }
-
-/** Broadleaf crown blobs: centre x, y, z, half width, half height (unit space). */
-const BLOBS: readonly [number, number, number, number, number][] = [
-  [0, 0.62, 0, 0.78, 0.3],
-  [0.42, 0.5, 0.15, 0.55, 0.2],
-  [-0.3, 0.48, 0.35, 0.53, 0.2],
-  [-0.15, 0.55, -0.4, 0.55, 0.22],
-  [0.05, 0.85, 0.05, 0.55, 0.15],
-  [0.1, 0.33, -0.05, 0.6, 0.1],
-];
 
 /** Overlapping rough blobs from ~0.23 to 1 (an oak / poplar when tall). */
 function broadleafCrown(): Geo {
@@ -86,12 +64,6 @@ const trunkGeometry = (): Geo => {
   const g = fromVertexData(CreateCylinderVertexData({ height: 1, diameterTop: 1.5, diameterBottom: 2, tessellation: 7, cap: Mesh.NO_CAP }));
   return mapPositions(g, (x, y, z) => [x, y + 0.5, z]);
 };
-
-/**
- * 'plain': faceted crowns in each tree's own colour (the coloured landmarks, the far ring).
- * 'leafy': a darker, slimmer crown as the shade inside, wrapped in photo leaf cards (oak / spruce).
- */
-export type TreeLook = 'plain' | 'leafy';
 
 const CORE: Record<TreeShape, number> = { conifer: 0.6, broadleaf: 0.9 }; // the shade inside, as a share of the crown's radius
 const leafyCache = new Map<string, Geo>();
@@ -126,7 +98,7 @@ export interface TreeSet {
 }
 
 const instanceMatrix = (t: Tree, sx: number, sy: number, out: Float32Array, i: number) => {
-  const turn = Quaternion.RotationAxis(Vector3.Up(), hash01(t.z, t.x) * Math.PI * 2);
+  const turn = Quaternion.RotationAxis(Vector3.Up(), treeTurn(t));
   Matrix.Compose(new Vector3(sx, sy, sx), turn, new Vector3(t.x, 0, t.z)).copyToArray(out, i * 16);
 };
 
@@ -134,7 +106,7 @@ const instanceMatrix = (t: Tree, sx: number, sy: number, out: Float32Array, i: n
 export function treeLayout(trees: readonly Tree[], shape: (t: Tree) => TreeShape = mixedShape, look: TreeLook = 'plain'): TreeSet[] {
   const trunks = new Float32Array(trees.length * 16);
   trees.forEach((t, i) => {
-    const r = Math.min(0.35, 0.2 + t.height * 0.004); // within the 0.35 m collision trunk
+    const r = trunkRadius(t); // 跟碰撞樹幹同半徑
     instanceMatrix(t, r, t.height * TRUNK_TOP[shape(t)], trunks, i);
   });
   const sets: TreeSet[] = [{ name: 'trunks', aspect: null, trees: [...trees], matrices: trunks, colors: null }];

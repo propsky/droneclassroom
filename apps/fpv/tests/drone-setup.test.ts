@@ -47,10 +47,10 @@ describe('wind', () => {
 
   it('a craft hovering in a side wind drifts downwind; in still air it stays', () => {
     const fly = (air?: ReturnType<typeof windAt>) => {
-      let s = airborneAt(vec3(0, 5, 0), IDENTITY, vec3(0, 0, 0));
+      let s = airborneAt(vec3(15, 5, 45), IDENTITY, vec3(0, 0, 0)); // 起飛點上空，旁邊沒有樹
       const cmd = { rateTarget: vec3(0, 0, 0), thrust: DEFAULT_DRONE.massKg * GRAVITY };
       for (let i = 0; i < 1000; i++) s = step(s, cmd, DEFAULT_DRONE, ARENAS.grass, 0.002, air); // 2 s
-      return s.pos;
+      return { ...s.pos, x: s.pos.x - 15 };
     };
     expect(Math.abs(fly().x)).toBeLessThan(1e-9);
     expect(fly(windAt({ speed: 4, from: 'left', gust: false }, 0)).x).toBeGreaterThan(0.3);

@@ -1,5 +1,5 @@
 import { MeshBuilder, TransformNode, Vector3, type AbstractMesh, type Scene } from '@babylonjs/core';
-import { BALLOONS, CROSS_TREES, FIELD_HALF, FIELD_TREES, GRASS_START, randomGreen, seeded, TREE_HEIGHT_RANGE, type Tree } from '../physics/obstacles';
+import { BALLOONS, FIELD_HALF, GRASS_START, TREE_GROUPS, randomGreen, seeded, TREE_HEIGHT_RANGE, type Tree } from '../physics/obstacles';
 import { groundQuad, lit, srgb, toMesh } from './bjs';
 import type { ArenaBuild } from './arena-gym';
 import { buildFigure8 } from './figure8-mesh';
@@ -63,7 +63,7 @@ export function buildGrass(scene: Scene): ArenaBuild {
   f8.root.parent = root;
   out.casters.push(...f8.casters);
   out.receivers.push(...f8.receivers);
-  for (const set of [buildTrees(scene, CROSS_TREES, () => 'conifer'), buildTrees(scene, FIELD_TREES, undefined, 'leafy')]) {
+  for (const set of TREE_GROUPS.map(({ trees, shape, look }) => buildTrees(scene, trees, shape, look))) { // 跟碰撞體同一份分組
     set.root.parent = root;
     out.casters.push(...set.meshes);
     out.receivers.push(...set.meshes);

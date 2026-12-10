@@ -42,7 +42,7 @@ function geometry(cards: readonly Card[]): Geo {
 const squash = (w: V, aspect: number) => vec3(w.x, w.y / aspect, w.z);
 
 /** Oak leaves (Leaf Set 016: 3 × 2 single leaves) over the broadleaf blobs, facing out at random turns. */
-export function broadleafCards(blobs: readonly [number, number, number, number, number][], aspect: number): Geo {
+export function broadleafCards(blobs: readonly (readonly [number, number, number, number, number])[], aspect: number): Geo {
   const rand = seeded(5150 + aspect * 10);
   const size = 0.26; // crown radii
   const count = Math.round(200 * Math.sqrt(aspect));
