@@ -1,6 +1,6 @@
 import { getLang, t } from '../i18n/i18n';
 import { collisionRadiusM, DEFAULT_DRONE } from '../config/drone';
-import { activeFc, DEFAULT_SETTINGS, type UserSettings, activeDrone } from '../config/settings';
+import { activeBattery, activeFc, DEFAULT_SETTINGS, type UserSettings, activeDrone } from '../config/settings';
 import { loadSettings, saveSettings } from '../config/settings-store';
 import type { KeyValueStore } from '../input/profile-store';
 import { ARENAS, type ArenaId } from '../physics/arena';
@@ -84,7 +84,7 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
   }, progress, storage);
   const choice = training.initial;
   const session = new Session({
-    drone: activeDrone(settings), wind: settings.wind, arena: venueOf(choice.skill) ?? ARENAS[prefs.arena], fc: activeFc(settings), skill: choice.skill, mode: choice.mode,
+    drone: activeDrone(settings), wind: settings.wind, battery: activeBattery(settings), arena: venueOf(choice.skill) ?? ARENAS[prefs.arena], fc: activeFc(settings), skill: choice.skill, mode: choice.mode,
     segment: options.segment, speed: prefs.replaySpeed, startAltitude: options.startAltitude, punchThrottle: null, mistake: choice.mistake, side: choice.side,
   });
   session.onRecordingFull = (continued) => notice(t(continued ? 'rec.fullContinued' : 'rec.fullEnded', { min: MAX_RECORD_MS / 60_000 }));
@@ -117,12 +117,12 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
   scene.setDroneScale(view.droneScale);
   scene.setShadows(prefs.shadows);
   const settingsPanel = createSettingsPanel(settings, (next) => {
-    const craftOrWind = JSON.stringify([settings.drone, settings.wind]) !== JSON.stringify([next.drone, next.wind]);
+    const craftOrWind = JSON.stringify([settings.drone, settings.wind, settings.battery]) !== JSON.stringify([next.drone, next.wind, next.battery]);
     save(next);
     settingsPanel.render(next);
     syncCamera(view, next.camera);
     try {
-      if (craftOrWind) configure({ drone: activeDrone(next), wind: next.wind }); // a new airframe or wind restarts the attempt
+      if (craftOrWind) configure({ drone: activeDrone(next), wind: next.wind, battery: activeBattery(next) }); // a new airframe, wind or battery restarts the attempt
       session.setFc(activeFc(next)); // a skill restarts: its demo depends on the rates
     } catch (e) { notice(errorText(e)); }
   });

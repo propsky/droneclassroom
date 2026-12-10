@@ -257,3 +257,7 @@ dialog.cal-prompt .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-c
 .overlay.banner p { margin: 0; }
 .crash-hint { max-width: 520px; margin: 4px 0 8px; font-size: 14px; text-align: center; color: #ffe0b2; }
 .crash-hint:empty { display: none; }
+/* CREAFLY：OSD 電池（油門下面一行）；電壓低時紅色閃 */
+.osd .tl2 { left: 10px; top: 28px; }
+.osd .tl2.low { color: #ff5252; animation: osd-blink 0.8s steps(2, start) infinite; }
+@keyframes osd-blink { to { visibility: hidden; } }

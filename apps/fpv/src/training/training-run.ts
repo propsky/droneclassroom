@@ -1,3 +1,4 @@
+import type { BatterySpec } from '../physics/battery';
 import type { Wind } from '../physics/wind';
 import { collisionRadiusM, type DroneSpec } from '../config/drone';
 import { hoverStick, type FcSettings } from '../fc/command';
@@ -22,6 +23,7 @@ export interface SessionConfig {
   startAltitude: number; // maneuver option
   punchThrottle: number | null; // maneuver demo option (null = the maneuver's own)
   wind: Wind; // applies on the open field when the pilot flies; demos fly in still air
+  battery?: BatterySpec; // CREAFLY：擬真電池（沒有＝關）；示範不用
 }
 
 /**
@@ -66,6 +68,10 @@ export function trainingRun(c: SessionConfig): TrainingRun {
 }
 
 /** The wind the simulator uses: only on the open field and never in a demo (a demo shows the clean move). */
+/** CREAFLY：擬真電池只在自己飛時有；示範一律是原作的無限電量。 */
+export const batteryFor = (c: Pick<SessionConfig, 'battery' | 'mode' | 'skill'>): BatterySpec | undefined =>
+  c.battery && !(c.skill && c.mode === 'demo') ? c.battery : undefined;
+
 export const windFor = (c: Pick<SessionConfig, 'wind' | 'arena' | 'mode' | 'skill'>): Wind | undefined =>
   c.arena.id === 'grass' && !(c.skill && c.mode === 'demo') && c.wind.speed > 0 ? c.wind : undefined;
 

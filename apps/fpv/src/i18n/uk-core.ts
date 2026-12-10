@@ -158,4 +158,5 @@ export const UK_CORE: CoreTable = {
   'crash.hintRearm': "Disarmed: arm again (Space / arm switch) to take off.",
   'crash.hintTurtle': "Upside down: turtle on (T / radio turtle switch) → arm → push the right stick (arrows) the way to flip; disarm once it is upright to fly again. Or press R.",
   'crash.turtleOn': "turtle on",
+  'settings.battery': "Battery settings invalid: cells must be 4S or 6S, capacity 850 / 1100 / 1300 / 1500 / 1800 mAh",
 };

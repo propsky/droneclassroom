@@ -2,6 +2,7 @@ import type { PilotAxes } from '../fc/rates';
 import type { ControlFrame } from '../input/types';
 import type { Vec3 } from '../math/vec3';
 import type { DroneState } from '../physics/state';
+import type { BatteryReading } from '../physics/battery';
 
 /** The one record every panel reads; live view and replay share it (spec: 同步資料模型). */
 export interface FlightSample {
@@ -16,4 +17,5 @@ export interface FlightSample {
    */
   rotation: PilotAxes;
   phase: string;
+  battery?: BatteryReading; // CREAFLY：擬真電池開著時
 }

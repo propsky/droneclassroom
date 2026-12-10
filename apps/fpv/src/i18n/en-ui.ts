@@ -431,4 +431,11 @@ export const EN_UI: UiTable = {
   'ctrl.turtleOn': "now: on",
   'ctrl.turtleOff': "now: off",
   'ctrl.turtleNote': "Betaflight flip over after crash: upside down after a crash, turn turtle on, arm, and push the right stick the way to flip; the motors spin backwards and turn the craft over. It only acts on a crashed craft. Keyboard: T.",
+  'set.battery': "Battery (realistic)",
+  'set.batteryOn': "Realistic battery (voltage sags, it runs flat)",
+  'set.batteryCells': "Cells",
+  'set.batteryCapacity': "Capacity",
+  'set.batteryNote': "Off is the original unlimited battery. On: voltage drops as you use it and sags under punch, so thrust drops; the OSD shows voltage and mAh used, blinks red under 3.5 V per cell and tells you to land. R starts over with a full pack. Only when you fly; demos always use a full pack, and trick thresholds assume one.",
+  'osd.cell': "cell",
+  'osd.batLand': "LAND",
 };

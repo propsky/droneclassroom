@@ -5,6 +5,7 @@ import { WIND_FROM, type Wind } from '../physics/wind';
 import type { FcSettings } from '../fc/command';
 import { BETAFLIGHT_DEFAULT, LINEAR_PHASE2, rateProfileProblem, type AxisRates, type RateProfile } from '../fc/rates';
 import { DEFAULT_THROTTLE, throttleProblem, type ThrottleSettings } from '../fc/throttle';
+import { BATTERY_CAPACITIES, BATTERY_CELLS, DEFAULT_BATTERY, type BatterySpec } from '../physics/battery';
 
 export const SETTINGS_VERSION = 2;
 export const PROFILE_SLOTS = 3;
@@ -23,7 +24,16 @@ export interface UserSettings {
   camera: CameraSettings;
   drone: DroneSetup | null; // null = the default 5" craft (exactly; tricks are tuned on it)
   wind: Wind; // on the open field when you fly (demos fly in still air; indoors there is none)
+  battery: BatterySettings; // CREAFLY：擬真電池（預設關）
 }
+
+/** CREAFLY：擬真電池設定；關著時是原作的無限電量。 */
+export interface BatterySettings extends BatterySpec {
+  enabled: boolean;
+}
+
+/** 飛行用的電池規格（關著是 undefined）。 */
+export const activeBattery = (s: UserSettings): BatterySpec | undefined => (s.battery.enabled ? { cells: s.battery.cells, capacityMah: s.battery.capacityMah } : undefined);
 
 export const DEFAULT_SETTINGS: UserSettings = {
   version: SETTINGS_VERSION,
@@ -33,6 +43,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   camera: { uptiltDeg: DEFAULT_DRONE.cameraUptiltDeg, fovDeg: 120 },
   drone: null,
   wind: { speed: 1, from: 'head', gust: false }, // light air (Beaufort 1)
+  battery: { enabled: false, ...DEFAULT_BATTERY },
 };
 
 export const activeFc = (s: UserSettings): FcSettings => ({ rates: s.rateProfiles[s.activeProfile]!, throttle: s.throttle });
@@ -112,7 +123,10 @@ export function validateSettings(input: unknown): UserSettings | string {
   const w = isObj(v.wind) ? v.wind : DEFAULT_SETTINGS.wind;
   const wind: Wind = { speed: num(w.speed), from: w.from as Wind['from'], gust: w.gust === true };
   if (!(wind.speed >= 0 && wind.speed <= 15) || !WIND_FROM.includes(wind.from)) return t('settings.wind');
-  return { version: SETTINGS_VERSION, rateProfiles: profiles, activeProfile: active, throttle, camera, drone, wind };
+  const b = isObj(v.battery) ? v.battery : DEFAULT_SETTINGS.battery; // 之前存的設定沒有電池：關
+  const battery: BatterySettings = { enabled: b.enabled === true, cells: num(b.cells), capacityMah: num(b.capacityMah) };
+  if (!(BATTERY_CELLS as readonly number[]).includes(battery.cells) || !(BATTERY_CAPACITIES as readonly number[]).includes(battery.capacityMah)) return t('settings.battery');
+  return { version: SETTINGS_VERSION, rateProfiles: profiles, activeProfile: active, throttle, camera, drone, wind, battery };
 }
 
 export const exportSettings = (s: UserSettings): string => JSON.stringify(s, null, 2);

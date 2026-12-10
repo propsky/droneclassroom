@@ -431,4 +431,11 @@ export const ZH_UI = {
   'ctrl.turtleOn': "目前：開",
   'ctrl.turtleOff': "目前：關",
   'ctrl.turtleNote': "Betaflight 的 flip over after crash：墜毀翻倒後開翻龜、解鎖，右搖桿往要翻的方向推，馬達反轉把飛機翻正。只有翻倒時有作用，飛行中開著不影響。鍵盤用 T。",
+  'set.battery': "電池（擬真）",
+  'set.batteryOn': "開啟擬真電池（電壓會掉、會沒電）",
+  'set.batteryCells': "串數",
+  'set.batteryCapacity': "容量",
+  'set.batteryNote': "關著是原作的無限電量。開啟後：電壓隨用電下降，猛推油門時被內阻往下拉（壓降），推力跟著變小；OSD 顯示電壓與用掉的 mAh，每顆低於 3.5 V 紅色閃、該降落時會提示。按 R 重來＝換一顆滿電的。只在自己飛時有，示範一律滿電；招式的門檻是照滿電調的。",
+  'osd.cell': "顆",
+  'osd.batLand': "該降落",
 } as const;

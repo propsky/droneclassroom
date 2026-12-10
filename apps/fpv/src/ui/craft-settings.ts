@@ -2,6 +2,7 @@ import { activeDrone, WIND_SPEEDS, type UserSettings } from '../config/settings'
 import { setupOf, type DroneSetup } from '../config/drone-setup';
 import { t } from '../i18n/i18n';
 import { WIND_FROM, type WindFrom } from '../physics/wind';
+import { BATTERY_CAPACITIES, BATTERY_CELLS } from '../physics/battery';
 import { h, setText } from './dom';
 
 const FIELDS: { key: keyof DroneSetup; digits: number; step: number }[] = [
@@ -27,11 +28,20 @@ export function createCraftSettings(apply: (next: UserSettings) => void): { node
     ...WIND_FROM.map((d) => h('option', { value: d }, t(`set.windFrom.${d}`))));
   const gust = h('input', { type: 'checkbox', onchange: () => apply({ ...settings, wind: { ...settings.wind, gust: gust.checked } }) });
 
+  // CREAFLY：擬真電池
+  const batOn = h('input', { type: 'checkbox', onchange: () => apply({ ...settings, battery: { ...settings.battery, enabled: batOn.checked } }) });
+  const cells = h('select', { onchange: () => apply({ ...settings, battery: { ...settings.battery, cells: Number(cells.value) } }) },
+    ...BATTERY_CELLS.map((n) => h('option', { value: String(n) }, `${n}S`)));
+  const capacity = h('select', { onchange: () => apply({ ...settings, battery: { ...settings.battery, capacityMah: Number(capacity.value) } }) },
+    ...BATTERY_CAPACITIES.map((n) => h('option', { value: String(n) }, `${n} mAh`)));
+
   const nodes = [
     h('div', {}, h('h2', {}, t('set.drone')), ...FIELDS.map((f) => h('label', {}, `${t(`drone.${f.key}`)} `, inputs[f.key])), reset, derived,
       h('p', { class: 'muted' }, t('set.droneNote'))),
     h('div', {}, h('h2', {}, t('set.wind')), h('label', {}, `${t('set.windSpeed')} `, speed), h('label', {}, `${t('set.windFromLabel')} `, from),
       h('label', {}, gust, ` ${t('set.windGust')}`), h('p', { class: 'muted' }, t('set.windNote'))),
+    h('div', {}, h('h2', {}, t('set.battery')), h('label', {}, batOn, ` ${t('set.batteryOn')}`), h('label', {}, `${t('set.batteryCells')} `, cells),
+      h('label', {}, `${t('set.batteryCapacity')} `, capacity), h('p', { class: 'muted' }, t('set.batteryNote'))),
   ];
   const render = (s: UserSettings) => {
     settings = s;
@@ -43,6 +53,10 @@ export function createCraftSettings(apply: (next: UserSettings) => void): { node
     speed.value = String(s.wind.speed);
     from.value = s.wind.from;
     gust.checked = s.wind.gust;
+    batOn.checked = s.battery.enabled;
+    cells.value = String(s.battery.cells);
+    capacity.value = String(s.battery.capacityMah);
+    cells.disabled = capacity.disabled = !s.battery.enabled;
   };
   return { nodes, render };
 }

@@ -157,4 +157,5 @@ export const ZH_CORE = {
   'crash.hintRearm': "已上鎖：再解鎖（Space／解鎖開關）就能起飛。",
   'crash.hintTurtle': "翻倒了：開翻龜（T／遙控器翻龜開關）→ 解鎖 → 右搖桿（方向鍵）往要翻的方向推；翻正後上鎖就能再飛。或按 R 重來。",
   'crash.turtleOn': "翻龜已開",
+  'settings.battery': "電池設定不正確：串數需為 4S 或 6S，容量需為 850／1100／1300／1500／1800 mAh",
 } as const;

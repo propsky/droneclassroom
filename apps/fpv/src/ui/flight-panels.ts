@@ -9,6 +9,7 @@ import type { FlightSample } from '../sim/sample';
 import { createGoggleOsd } from './goggle-osd';
 import { flightModeName } from './mode-difficulty';
 import { isUpright } from '../physics/wreck';
+import { LAND_SOC, LOW_CELL_V } from '../physics/battery';
 import { byId, h, setText } from './dom';
 
 const fmt = (v: number, digits = 0) => (Object.is(Math.round(v), -0) ? 0 : v).toFixed(digits);
@@ -38,7 +39,7 @@ export function createFlightPanels() {
   const reason = byId('crash-reason');
   const crashHint = byId('crash-hint');
   const osd = {
-    throttle: byId('osd-throttle'), alt: byId('osd-alt'), arm: byId('osd-arm'), rot: byId('osd-rot'), time: byId('osd-time'),
+    throttle: byId('osd-throttle'), bat: byId('osd-bat'), alt: byId('osd-alt'), arm: byId('osd-arm'), rot: byId('osd-rot'), time: byId('osd-time'),
   };
   const rows = [t('causal.sticks'), t('causal.target'), t('causal.actual')];
   const cells = rows.map(() => [h('td'), h('td'), h('td')] as const);
@@ -87,6 +88,15 @@ export function createFlightPanels() {
     setText(osd.arm, `${t(armed ? 'osd.armed' : 'osd.disarmed')} · ${flightModeName(s.input.mode).toUpperCase()}`);
     setText(osd.rot, `${t('osd.rot')} ${fmt(Math.abs(s.rotation.pitch - rotation0))}°  ${t('osd.tilt')} ${fmt(r.tilt)}°`);
     setText(osd.time, `${(s.t / 1000).toFixed(1)} s`);
+    // CREAFLY：擬真電池：電壓（每顆）、已用 mAh；負載下每顆 < 3.5 V 變紅閃，剩不到兩成提示降落
+    const b = s.battery;
+    osd.bat.hidden = !b;
+    if (b) {
+      const cell = b.volts / b.cells;
+      const landNow = b.soc < LAND_SOC;
+      setText(osd.bat, `${b.volts.toFixed(1)}V ${cell.toFixed(2)}V/${t('osd.cell')} ${fmt(b.usedMah)}mAh${landNow ? ` ${t('osd.batLand')}` : ''}`);
+      osd.bat.classList.toggle('low', cell < LOW_CELL_V || landNow);
+    }
 
     overlay.hidden = !s.state.crashed;
     setText(reason, s.state.crashed ? t('crash.title', { reason: s.state.crashReason ?? '' }) : '');

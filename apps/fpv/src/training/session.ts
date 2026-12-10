@@ -7,7 +7,7 @@ import { FlightSim } from '../sim/flight-sim';
 import { InputTimeline, NEUTRAL } from '../sim/input-timeline';
 import type { FlightSample } from '../sim/sample';
 import { AttemptLog, type Attempt } from './attempt-log';
-import { trainingRun, type SessionConfig, type TrainingRun, windFor } from './training-run';
+import { batteryFor, trainingRun, type SessionConfig, type TrainingRun, windFor } from './training-run';
 
 export type { SessionConfig } from './training-run';
 
@@ -108,7 +108,7 @@ export class Session {
     this.timeline = new InputTimeline(this.tr.script?.inputs ?? []);
     this.target = 0;
     this.newRecording();
-    this.sim.reset({ ...c, wind: windFor(c) }, this.tr.start.state, this.tr.script?.inputs[0]); // paused before ▶, the sticks already show the demo's first input
+    this.sim.reset({ ...c, wind: windFor(c), battery: batteryFor(c) }, this.tr.start.state, this.tr.script?.inputs[0]); // paused before ▶, the sticks already show the demo's first input
     this.sim.held = this.tr.start.held && !this.tr.script;
     this.current = this.sim.latest;
   }
