@@ -15,7 +15,8 @@ const memory = () => {
 
 describe('remembered view choices', () => {
   it('defaults: chase view 5 m behind, Angle mode, dome, 1× replay', () => {
-    expect(loadViewPrefs(null, '')).toEqual({ view: 'top-side', chaseDistance: 5, chaseHeight: 1, droneScale: 2, flightMode: 'angle', arena: 'dome', replaySpeed: 1, shadows: true });
+    // CREAFLY：教室預設（原版 top-side／2／angle／dome）
+    expect(loadViewPrefs(null, '')).toEqual({ view: 'chase', chaseDistance: 5, chaseHeight: 1, droneScale: 3, flightMode: 'dji-p', arena: 'grass', replaySpeed: 1, shadows: true });
   });
 
   it('a change is stored and comes back on the next load', () => {

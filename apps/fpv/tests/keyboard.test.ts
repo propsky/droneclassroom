@@ -61,6 +61,19 @@ describe('keyboard fallback', () => {
     expect(tick(k, 1010, 500).throttle).toBeGreaterThan(0.2); // and W raises it again from there
   });
 
+  it('CREAFLY: W pressed right after Space on a slow machine still arms (the arm frame keeps throttle 0)', () => {
+    const k = new KeyboardSticks();
+    const gate = new ArmGate();
+    const ctx = (frame: ReturnType<KeyboardSticks['frame']>) => ({ frame, connected: true, calibrated: true, pageActive: true });
+    expect(gate.update(ctx(k.frame(0))).armed).toBe(false);
+    k.keyDown('Space');
+    k.keyUp('Space');
+    k.keyDown('KeyW'); // before the next frame, which comes 250 ms later (≈ 4 fps)
+    expect(gate.update(ctx(k.frame(250))).armed).toBe(true);
+    expect(gate.update(ctx(k.frame(500))).armed).toBe(true);
+    expect(k.frame(750).throttle).toBeGreaterThan(0.1); // W works from the next frame on
+  });
+
   it('losing focus releases keys and disarms', () => {
     const k = new KeyboardSticks();
     k.keyDown('Space');

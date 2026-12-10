@@ -29,6 +29,7 @@ export class KeyboardSticks {
   private throttle = 0;
   private sticks = { roll: 0, pitch: 0, yaw: 0 };
   private arm = false;
+  private armFrame = false; // CREAFLY：剛按 Space arm，下一幀油門維持 0
   private last: number | null = null;
 
   static handles(code: string): boolean {
@@ -43,7 +44,10 @@ export class KeyboardSticks {
   keyDown(code: string): void {
     if (code === 'Space' && !this.down.has(code)) {
       this.arm = !this.arm;
-      if (this.arm) this.throttle = 0;
+      if (this.arm) {
+        this.throttle = 0;
+        this.armFrame = true; // 下一幀固定油門 0：幀率低時緊接著按 W，也不會在 arm 那一刻就超過 5% 被擋
+      }
     }
     if (HANDLED.has(code)) this.down.add(code);
   }
@@ -62,7 +66,8 @@ export class KeyboardSticks {
     const dt = this.last === null ? 0 : Math.min(0.25, (now - this.last) / 1000); // same stall cap as the app
     this.last = now;
     const held = (code: string) => (this.down.has(code) ? 1 : 0);
-    this.throttle = Math.max(0, Math.min(1, this.throttle + (held('KeyW') - held('KeyS')) * THROTTLE_PER_S * dt));
+    if (this.armFrame) this.armFrame = false; // CREAFLY：arm 那一幀不累加油門（arm gate 才看得到 0）
+    else this.throttle = Math.max(0, Math.min(1, this.throttle + (held('KeyW') - held('KeyS')) * THROTTLE_PER_S * dt));
     const targets = {
       roll: held('ArrowRight') - held('ArrowLeft'),
       pitch: held('ArrowUp') - held('ArrowDown'),

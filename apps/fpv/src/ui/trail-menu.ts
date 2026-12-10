@@ -15,7 +15,8 @@ export interface TrailOptions {
 }
 
 const KEY = 'fpv-trainer.trail';
-const DEFAULTS: TrailOptions = { showTrail: true, trailStyle: 'motors', headingTicks: true, colorBy: 'phase', thrustTicks: false, strobe: true, strobeLite: false };
+// CREAFLY：預設只畫一條細線（原版：四條馬達軌跡＋機頭箭頭＋頻閃機身，學生看成一堆殘影）；選單裡都還能打開
+const DEFAULTS: TrailOptions = { showTrail: true, trailStyle: 'line', headingTicks: false, colorBy: 'phase', thrustTicks: false, strobe: false, strobeLite: false };
 const HINT: Record<TrailColorBy, 'trail.rampHint' | 'trail.thrustHint' | null> = { phase: null, speed: 'trail.rampHint', throttle: 'trail.rampHint', thrust: 'trail.thrustHint' };
 
 /** "Trail ▾" menu in the external toolbar. Features switched off in config/features.ts show no control. */

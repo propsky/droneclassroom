@@ -9,7 +9,8 @@
 > - 右下「!」不放原作者的 Google 表單回報連結；沒有贊助連結時不顯示「贊助與社群」（`src/main.ts`、`src/ui/sponsor.ts`）。
 > - 沒指定語言時一律繁中（原版依瀏覽器語言、預設英文）。
 > - 左上加「← CREAFLY」回模擬器；開發伺服器固定 5176。
-> - 鍵盤操作（只限鍵盤，遙控器的 arm 規則不變）：按 Space arm 時油門先歸零（原版先按了 W 會 arm 不起來，要 S 拉到底再按兩次 Space）；外部視角中間提示下一步（`src/ui/creafly-key-hint.ts`）。
+> - 教室預設（原版功能都還在，只是預設不同）：外部視角 Chase、機體 3 倍、空曠草地、飛控 DJI P；Ghost 關、軌跡只畫一條線（不畫馬達軌跡、機頭箭頭、頻閃）。視角設定改存在 `creafly-v2.view`，之前開過的瀏覽器也會套用新預設。
+> - 鍵盤操作（只限鍵盤，遙控器的 arm 規則不變）：按 Space arm 時油門先歸零、arm 那一幀不累加油門（原版先按了 W 會 arm 不起來，要 S 拉到底再按兩次 Space；幀率低時緊接著按 W 也會被擋）；外部視角中間提示下一步（`src/ui/creafly-key-hint.ts`）。
 > - 套件名改 `@creafly/fpv`；用 pnpm（刪掉 package-lock.json、原專案的 GitHub Actions）；原專案的 CLAUDE.md 移到 `docs/upstream-CLAUDE.md`。
 >
 > 和 CREAFLY 其他部分完全分開：不讀寫現有關卡、進度、帳號，也不經過重播驗證。要同步上游新版時，以上述 commit 為基準比對後再合併。

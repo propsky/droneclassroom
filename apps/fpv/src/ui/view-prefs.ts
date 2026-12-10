@@ -16,9 +16,12 @@ export interface ViewPrefs {
   shadows: boolean; // lamp/sun shadows (off for slow GPUs)
 }
 
-export const VIEW_PREFS_KEY = 'fpv-trainer.view';
+// CREAFLY：改用新 key，之前開過 V2 的瀏覽器也會拿到下面的新預設（舊 key 'fpv-trainer.view' 不再讀）
+export const VIEW_PREFS_KEY = 'creafly-v2.view';
+// CREAFLY：教室預設（原版 top-side／2×／angle／dome）。Chase 跟在機尾、機體 3 倍、草地有樹和氣球看得出遠近，
+// DJI P 油門置中定高、最快爬升 4 m/s，鍵盤也飛得穩。第 2 級以上的特技仍自動用 Acro（app.ts）。
 export const DEFAULT_VIEW_PREFS: ViewPrefs = {
-  view: 'top-side', chaseDistance: 5, chaseHeight: 1, droneScale: 2, flightMode: 'angle', arena: 'dome', replaySpeed: 1, shadows: true,
+  view: 'chase', chaseDistance: 5, chaseHeight: 1, droneScale: 3, flightMode: 'dji-p', arena: 'grass', replaySpeed: 1, shadows: true,
 };
 export const CHASE_DISTANCE_RANGE = [0.5, 20] as const;
 export const CHASE_HEIGHT_RANGE = [-2, 10] as const;
