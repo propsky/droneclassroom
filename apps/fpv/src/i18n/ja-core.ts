@@ -57,6 +57,7 @@ export const JA_CORE: CoreTable = {
   'crash.tree': "木",
   'crash.balloon': "熱気球",
   'crash.drum': "ドラム",
+  'crash.gate': "ゲート",
   'crash.truck': "トラック",
   'crash.hill': "丘",
   'crash.tunnel': "トンネル",

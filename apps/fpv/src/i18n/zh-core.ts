@@ -56,6 +56,7 @@ export const ZH_CORE = {
   'crash.tree': "樹",
   'crash.balloon': "熱氣球",
   'crash.drum': "大鼓",
+  'crash.gate': "賽道的門",
   'crash.truck': "卡車",
   'crash.hill': "山坡",
   'crash.tunnel': "隧道",

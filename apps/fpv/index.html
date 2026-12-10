@@ -36,13 +36,15 @@
       <div class="osd">
         <span id="osd-throttle" class="tl"></span><span id="osd-alt" class="tr"></span>
         <span id="osd-bat" class="tl2" hidden></span>
-        <span id="osd-arm" class="tc"></span><span class="crosshair">+</span>
+        <span id="osd-arm" class="tc"></span><span id="osd-crosshair" class="crosshair">+</span>
+        <span id="osd-lap" class="tc2" hidden></span>
         <span id="osd-rot" class="bl"></span><span id="osd-time" class="br"></span>
       </div>
       <div class="toolbar bottom">
         <label><span data-i18n="goggle.uptilt">鏡頭角度</span> <input id="uptilt" type="range" min="0" max="60" step="1"> <output id="uptilt-v"></output>°</label>
         <label>FOV <input id="fov" type="range" min="70" max="150" step="1"> <output id="fov-v"></output>°</label>
         <label data-i18n-title="goggle.scaleTitle"><input id="show-osd-scale" type="checkbox" checked> <span data-i18n="goggle.scale">刻度</span></label>
+        <details id="osd-menu" class="menu up"></details>
       </div>
       <div id="replay-badge" class="replay-badge" role="button" data-i18n-title="app.badgeTitle" hidden></div>
       <div id="crash-overlay" class="overlay" hidden>

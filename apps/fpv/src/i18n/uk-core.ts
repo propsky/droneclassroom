@@ -57,6 +57,7 @@ export const UK_CORE: CoreTable = {
   'crash.tree': "дерево",
   'crash.balloon': "повітряну кулю",
   'crash.drum': "барабан",
+  'crash.gate': "ворота",
   'crash.truck': "вантажівку",
   'crash.hill': "пагорб",
   'crash.tunnel': "тунель",

@@ -219,3 +219,28 @@ test('摔機後：殘骸掉回地上、墜毀變成上方橫幅並提示怎麼�
   await page.keyboard.up('KeyW');
   expect(errors).toEqual([]);
 });
+
+test('穿門賽道與 OSD 自訂：開賽道後 OSD 顯示下一道門；選了招式時賽道收起來；OSD 項目勾掉會藏起來；重新整理都記得（計時的邏輯在 apps/fpv 的 race 測試）', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(`${V2}?lang=zh-TW`);
+  await page.locator('dialog#about .actions button').click();
+  const race = page.locator('.race-box');
+  await expect(race).toBeVisible();
+  await expect(page.locator('#osd-lap')).toBeHidden();
+  await race.locator('label input').check();
+  await expect(page.locator('#osd-lap')).toContainText('門 1/5');
+  await expect(race).toContainText('穿過第 1 道門（起終點）開始計時');
+
+  await page.locator('#osd-menu summary').click();
+  await page.locator('#osd-menu label:has-text("中央準星") input').uncheck();
+  await expect(page.locator('#osd-crosshair')).toHaveCSS('visibility', 'hidden');
+
+  await page.reload(); // 說明對話框關過一次就記住了
+  await expect(page.locator('#osd-lap')).toContainText('門 1/5');
+  await expect(page.locator('#osd-crosshair')).toHaveCSS('visibility', 'hidden');
+
+  await page.goto(`${V2}?lang=zh-TW&skill=hover&mode=practice`);
+  await expect(race).toBeHidden();
+  await expect(page.locator('#osd-lap')).toBeHidden();
+  expect(errors).toEqual([]);
+});

@@ -261,3 +261,16 @@ dialog.cal-prompt .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-c
 .osd .tl2 { left: 10px; top: 28px; }
 .osd .tl2.low { color: #ff5252; animation: osd-blink 0.8s steps(2, start) infinite; }
 @keyframes osd-blink { to { visibility: hidden; } }
+
+/* CREAFLY：穿門賽道（OSD 圈速、階段指示下的面板）與 OSD ▾ 選單 */
+.osd .tc2 { left: 50%; bottom: 40px; transform: translateX(-50%); white-space: pre; } /* 下方中間：上面是航向帶 */
+.osd .tc2.flash { color: #00e676; font-size: 18px; }
+.toolbar.bottom { overflow: visible; }
+.menu.up .menu-body { top: auto; bottom: calc(100% + 4px); left: auto; right: 0; } /* 往上、靠右展開（按鈕在面板右下） */
+.race-box[hidden] { display: none; }
+.race-box { flex: 1 1 0; min-width: 0; overflow: auto; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; gap: 4px; }
+.race-box label { font-weight: 600; }
+.race-box p { margin: 0; font-size: 11px; line-height: 1.4; }
+.race-current { font: 600 15px ui-monospace, monospace; }
+.race-laps { margin: 0; padding-left: 18px; font: 13px ui-monospace, monospace; max-height: 96px; overflow-y: auto; }
+.race-laps li.best { color: #00e676; }

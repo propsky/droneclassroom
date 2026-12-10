@@ -41,6 +41,7 @@ import type { TrailColorBy } from './trail-color';
 import { HeadingTicks } from './heading-ticks';
 import { ReferenceView } from './reference-view';
 import { CourseView } from './course-view';
+import { GateView } from './gate-view';
 import type { Mark } from '../drills/types';
 import type { Vec3 } from '../math/vec3';
 import { MotorTrails } from './motor-trails';
@@ -68,6 +69,7 @@ export interface Overlays {
   showNose: boolean; // arrow out of the nose
   reference: readonly FlightSample[] | null; // correct demo beside a mistake demo
   course: { marks: readonly Mark[]; origin: Vec3 } | null; // a drill's course (both cameras)
+  raceNext?: number | null; // CREAFLY：穿門賽道的下一道門（null／沒給＝沒開賽道）
 }
 
 const BACKGROUND: Record<ArenaId, string> = { gym: '#2a2d33', dome: '#2a2d33', grass: '#a9cde8' };
@@ -123,6 +125,7 @@ export class SceneView {
   private readonly ghosts: GhostView;
   private readonly reference: ReferenceView;
   private readonly course: CourseView;
+  private readonly gates: GateView;
   private readonly thrust: ThrustArrow;
   private readonly nose: NoseArrow;
   private droneScale = 1;
@@ -180,6 +183,7 @@ export class SceneView {
     this.ghosts = new GhostView(scene);
     this.reference = new ReferenceView(scene);
     this.course = new CourseView(scene);
+    this.gates = new GateView(scene);
     this.thrust = new ThrustArrow(scene, DEFAULT_DRONE);
     this.nose = new NoseArrow(scene);
 
@@ -281,6 +285,7 @@ export class SceneView {
     this.nose.update(sample, o.showNose, this.droneScale);
     this.reference.update(o.reference, this.droneScale);
     this.course.update(o.course);
+    this.gates.update(o.raceNext ?? null);
 
     this.fitCanvas();
     const cams: Camera[] = [];

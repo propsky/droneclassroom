@@ -26,6 +26,7 @@ export interface SessionConfig {
   wind: Wind; // applies on the open field when the pilot flies; demos fly in still air
   battery?: BatterySpec; // CREAFLY：擬真電池（沒有＝關）；示範不用
   flight?: FlightModel; // CREAFLY：擬真飛行物理（沒有＝原作模型）；示範不用
+  race?: boolean; // CREAFLY：穿門賽道（只在空曠草地的自由飛行）
 }
 
 /**
@@ -77,6 +78,9 @@ export const batteryFor = (c: Pick<SessionConfig, 'battery' | 'mode' | 'skill'>)
 /** CREAFLY：擬真物理也只在自己飛時用；示範（和它的判定門檻）都是照原作模型飛出來的。 */
 export const flightFor = (c: Pick<SessionConfig, 'flight' | 'mode' | 'skill'>): FlightModel | undefined =>
   c.flight && !(c.skill && c.mode === 'demo') ? c.flight : undefined;
+
+/** CREAFLY：穿門賽道只在空曠草地的自由飛行（招式有自己的場地與路線）。 */
+export const raceOn = (c: Pick<SessionConfig, 'race' | 'skill' | 'arena'>): boolean => !!c.race && !c.skill && c.arena.id === 'grass';
 
 export const windFor = (c: Pick<SessionConfig, 'wind' | 'arena' | 'mode' | 'skill'>): Wind | undefined =>
   c.arena.id === 'grass' && !(c.skill && c.mode === 'demo') && c.wind.speed > 0 ? c.wind : undefined;

@@ -13,6 +13,8 @@ import { toast } from '../ui/toast';
 import { createFlightPanels } from '../ui/flight-panels';
 import { createHistoryPanel } from '../ui/history-panel';
 import { MAX_RECORD_MS } from '../record/recording';
+import { createRacePanel, raceWanted } from '../ui/race-panel';
+import { createOsdMenu } from '../ui/osd-menu';
 import { createKeyHelp } from '../ui/key-help';
 import { createLangControl } from '../ui/lang-control';
 import { createLayoutControl } from '../ui/layout';
@@ -84,7 +86,7 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
   }, progress, storage);
   const choice = training.initial;
   const session = new Session({
-    drone: activeDrone(settings), wind: settings.wind, battery: activeBattery(settings), flight: activeFlight(settings), arena: venueOf(choice.skill) ?? ARENAS[prefs.arena], fc: activeFc(settings), skill: choice.skill, mode: choice.mode,
+    drone: activeDrone(settings), wind: settings.wind, battery: activeBattery(settings), flight: activeFlight(settings), race: raceWanted(storage), arena: venueOf(choice.skill) ?? ARENAS[prefs.arena], fc: activeFc(settings), skill: choice.skill, mode: choice.mode,
     segment: options.segment, speed: prefs.replaySpeed, startAltitude: options.startAltitude, punchThrottle: null, mistake: choice.mistake, side: choice.side,
   });
   session.onRecordingFull = (continued) => notice(t(continued ? 'rec.fullContinued' : 'rec.fullEnded', { min: MAX_RECORD_MS / 60_000 }));
@@ -130,6 +132,16 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
     Object.assign(options, o);
     configure(o); // start height, punch and segment are skill options
   });
+  // CREAFLY：穿門賽道（自由飛行、空曠草地）；打開時若不在草地，先切到草地
+  const race = createRacePanel(storage, (on) => {
+    const sel = byId<HTMLSelectElement>('arena-select');
+    if (on && session.config.arena.id !== 'grass' && !session.skill) {
+      sel.value = 'grass';
+      sel.dispatchEvent(new Event('change')); // 跟自己選場地一樣：存起來、換場地
+    }
+    configure({ race: on });
+  });
+  createOsdMenu(storage); // CREAFLY：OSD 項目開關
   const timeline = createTimeline({
     seek: (t) => display.seek(t, session),
     playPause: () => pause.toggle(),
@@ -261,7 +273,9 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
       scene.render(f.sample, view.rig, view.goggle, arena, {
         trail: f.upTo, ended: f.ended, ghosts: f.ghosts, ...trail(), showGhosts: toggles.ghosts.checked, spread: toggles.spread.checked, showNose: toggles.nose.checked, reference: f.reference,
         course: f.skill && hasCourse(f.skill.run) ? { marks: f.skill.run.marks(), origin: arena.start } : null,
+        raceNext: session.race?.next ?? null,
       });
+      race.update({ available: !session.skill, onGrass: session.config.arena.id === 'grass', view: session.race, now: session.latest.t });
       fps(now);
       requestAnimationFrame(frame);
     } catch (error) {

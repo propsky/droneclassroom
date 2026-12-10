@@ -6,7 +6,7 @@ import { mixedShape, treeColliders, type TreeLook, type TreeShape } from './tree
  * Solid things in a venue. The simulator collides with them and the renderer draws them from the
  * same data, so what you see is what you hit. Positions are fixed (seeded), so flights replay alike.
  */
-export type ObstacleName = 'tree' | 'balloon' | 'drum' | 'truck'; // shown in the crash reason
+export type ObstacleName = 'tree' | 'balloon' | 'drum' | 'truck' | 'gate'; // CREAFLY：gate＝穿門賽道的門框 // shown in the crash reason
 /** `vel`: a moving obstacle's velocity (m/s), so a hit counts the closing speed. */
 export type Obstacle =
   | { kind: 'cylinder'; center: Vec3; axis: Vec3; radius: number; halfLength: number; name: ObstacleName; vel?: Vec3 }

@@ -57,6 +57,7 @@ export const EN_CORE: CoreTable = {
   'crash.tree': "a tree",
   'crash.balloon': "a balloon",
   'crash.drum': "a drum",
+  'crash.gate': "a race gate",
   'crash.truck': "the truck",
   'crash.hill': "the hill",
   'crash.tunnel': "the tunnel",

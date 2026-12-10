@@ -7,7 +7,9 @@ import { FlightSim } from '../sim/flight-sim';
 import { InputTimeline, NEUTRAL } from '../sim/input-timeline';
 import type { FlightSample } from '../sim/sample';
 import { AttemptLog, type Attempt } from './attempt-log';
-import { batteryFor, flightFor, trainingRun, type SessionConfig, type TrainingRun, windFor } from './training-run';
+import { FIELD_COURSE, withGates } from '../race/course';
+import { RaceTracker, type RaceView } from '../race/race';
+import { batteryFor, flightFor, raceOn, trainingRun, type SessionConfig, type TrainingRun, windFor } from './training-run';
 
 export type { SessionConfig } from './training-run';
 
@@ -30,6 +32,7 @@ export class Session {
   private current: FlightSample;
   private lastArmed = false; // a scripted demo counts as armed
   private target = 0; // sim time we owe; keeps sub-step remainders so sim speed matches real time
+  private raceTracker: RaceTracker | null = null; // CREAFLY：穿門計時
   readonly log = new AttemptLog();
   /** Result of the attempt finished since the last reset (spec: reset clears the metrics). */
   result: Attempt | null = null;
@@ -46,6 +49,8 @@ export class Session {
   }
 
   get config(): SessionConfig { return this.cfg; }
+  /** CREAFLY：穿門計時（沒開賽道＝null）。 */
+  get race(): RaceView | null { return this.raceTracker?.view ?? null; }
   get latest(): FlightSample { return this.current; }
   get held(): boolean { return this.sim.held; }
   get recording(): readonly FlightSample[] { return this.recorder.view(); }
@@ -108,7 +113,9 @@ export class Session {
     this.timeline = new InputTimeline(this.tr.script?.inputs ?? []);
     this.target = 0;
     this.newRecording();
-    this.sim.reset({ ...c, wind: windFor(c), battery: batteryFor(c), flight: flightFor(c) }, this.tr.start.state, this.tr.script?.inputs[0]); // paused before ▶, the sticks already show the demo's first input
+    const race = raceOn(c);
+    this.raceTracker = race ? new RaceTracker(FIELD_COURSE) : null; // 重來＝圈速重算
+    this.sim.reset({ ...c, ...(race && { arena: withGates(c.arena, FIELD_COURSE) }), wind: windFor(c), battery: batteryFor(c), flight: flightFor(c) }, this.tr.start.state, this.tr.script?.inputs[0]); // paused before ▶, the sticks already show the demo's first input
     this.sim.held = this.tr.start.held && !this.tr.script;
     this.current = this.sim.latest;
   }
@@ -162,6 +169,7 @@ export class Session {
       if (v.finished && this.endT === null) this.endT = s.t;
     }
     this.current = { ...s, phase };
+    this.raceTracker?.feed(s);
     if (!this.finished && this.releasedT !== null && this.recorder.overflows(s.t)) this.recordingFull(s.t);
     if (!this.finished && this.releasedT !== null) this.recorder.push(this.current);
   }
