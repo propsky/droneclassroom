@@ -1,4 +1,8 @@
 import { t } from '../i18n/i18n';
+import type { ControlFrame } from '../input/types';
+import { hoverThrottle } from '../config/drone';
+import { applyRatePreset, demoTuned, hoverAtCentre, linearThrottle, matchingRatePreset, RATE_PRESET_IDS } from '../fc/presets';
+import { activeDrone, activeFc } from '../config/settings';
 import { DEFAULT_SETTINGS, exportSettings, importSettings, PROFILE_SLOTS, validateSettings, type UserSettings } from '../config/settings';
 import { axisRate, maxRate, RATE_AXES, RATE_LABELS, RATE_LIMITS, RATES_TYPES, type AxisRates, type RateAxis, type RateProfile, type RatesType } from '../fc/rates';
 import { THROTTLE_CURVES, THROTTLE_LIMIT_TYPES, throttleCurve, type ThrottleSettings } from '../fc/throttle';
@@ -14,29 +18,86 @@ const TYPE_START: Record<RatesType, AxisRates> = {
   kiss: { rcRate: 1, rate: 0.7, expo: 0 }, raceflight: { rcRate: 370, rate: 80, expo: 0 }, linear: { rcRate: 0, rate: 670, expo: 0 },
 };
 
-function plot(canvas: HTMLCanvasElement, curves: { color: string; f: (x: number) => number }[], yMax: number, from = 0): void {
+interface PlotOptions {
+  from?: number;
+  ticks?: number[]; // y 軸格線（同 y 的單位）
+  tickLabel?: (y: number) => string;
+  hLine?: { y: number; color: string; label: string }; // 虛線（例：懸停）
+  marks?: { x: number; y: number; color: string }[]; // 目前搖桿位置
+}
+
+/** CREAFLY：曲線圖加格線、刻度、懸停虛線與即時搖桿點，學生看得出「推多少 → 轉多快」。 */
+function plot(canvas: HTMLCanvasElement, curves: { color: string; f: (x: number) => number }[], yMax: number, o: PlotOptions = {}): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
+  const from = o.from ?? 0;
   const { width: w, height: hgt } = canvas;
+  const px = (x: number) => ((x - from) / (1 - from)) * (w - 2) + 1;
+  const py = (y: number) => hgt - 1 - (Math.min(y, yMax) / yMax) * (hgt - 2);
   ctx.clearRect(0, 0, w, hgt);
+  ctx.font = '10px system-ui, sans-serif';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  for (const y of o.ticks ?? []) {
+    ctx.strokeStyle = '#232830';
+    ctx.beginPath();
+    ctx.moveTo(1, Math.round(py(y)) + 0.5);
+    ctx.lineTo(w - 1, Math.round(py(y)) + 0.5);
+    ctx.stroke();
+    if (o.tickLabel) {
+      ctx.fillStyle = '#6b7380';
+      ctx.fillText(o.tickLabel(y), 3, py(y) - 2);
+    }
+  }
+  for (const x of [0.25, 0.5, 0.75]) {
+    ctx.strokeStyle = '#232830';
+    ctx.beginPath();
+    ctx.moveTo(Math.round(px(x)) + 0.5, 1);
+    ctx.lineTo(Math.round(px(x)) + 0.5, hgt - 1);
+    ctx.stroke();
+  }
   ctx.strokeStyle = '#2b313a';
   ctx.strokeRect(0.5, 0.5, w - 1, hgt - 1);
+  if (o.hLine) {
+    ctx.strokeStyle = o.hLine.color;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(1, py(o.hLine.y));
+    ctx.lineTo(w - 1, py(o.hLine.y));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = o.hLine.color;
+    ctx.fillText(o.hLine.label, w - 4 - ctx.measureText(o.hLine.label).width, py(o.hLine.y) - 3);
+  }
+  ctx.lineWidth = 1.5;
   for (const c of curves) {
     ctx.strokeStyle = c.color;
     ctx.beginPath();
-    for (let i = 0; i <= 50; i++) {
-      const x = from + (i / 50) * (1 - from);
-      const px = ((x - from) / (1 - from)) * (w - 2) + 1;
-      const py = hgt - 1 - (c.f(x) / yMax) * (hgt - 2);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    for (let i = 0; i <= 80; i++) {
+      const x = from + (i / 80) * (1 - from);
+      if (i === 0) ctx.moveTo(px(x), py(c.f(x)));
+      else ctx.lineTo(px(x), py(c.f(x)));
     }
+    ctx.stroke();
+  }
+  for (const m of o.marks ?? []) {
+    ctx.fillStyle = m.color;
+    ctx.strokeStyle = '#0b0d10';
+    ctx.beginPath();
+    ctx.arc(px(m.x), py(m.y), 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   }
 }
 
 /** Rates (3 profiles, every Betaflight rates type in Configurator units), throttle curve and limit, airframe and wind, JSON export/import. */
-export function createSettingsPanel(initial: UserSettings, onChange: (s: UserSettings) => void): (s: UserSettings) => void {
+export interface SettingsPanel {
+  render: (s: UserSettings) => void;
+  /** 目前的搖桿（示範／回放時是它們飛的那組），畫在曲線上；分頁沒打開時什麼都不做。 */
+  live: (frame: Pick<ControlFrame, 'roll' | 'pitch' | 'yaw' | 'throttle'> | null) => void;
+}
+
+export function createSettingsPanel(initial: UserSettings, onChange: (s: UserSettings) => void): SettingsPanel {
   const root = byId('settings-panel');
   let settings = initial;
   const msg = h('div', { class: 'msg' });
@@ -71,7 +132,15 @@ export function createSettingsPanel(initial: UserSettings, onChange: (s: UserSet
   })) as Record<keyof AxisRates, HTMLInputElement>])) as Record<RateAxis, Record<keyof AxisRates, HTMLInputElement>>;
   const full = Object.fromEntries(RATE_AXES.map((a) => [a, h('td', { class: 'num' }) as HTMLElement])) as Record<RateAxis, HTMLElement>;
   const heads = FIELDS.map(() => h('th'));
-  const rateCanvas = h('canvas', { width: 150, height: 96, title: t('set.rateTitle') });
+  const rateCanvas = h('canvas', { width: 260, height: 150, title: t('set.rateTitle') });
+  // CREAFLY：一鍵套用的 Rates 起點，與 Actual 三欄的白話說明
+  const presetBtns = RATE_PRESET_IDS.map((id) => h('button', {
+    title: t(`set.preset.${id}.tip` as const),
+    onclick: () => setProfile(applyRatePreset(profile(), id, t(`set.preset.${id}` as const))),
+  }, t(`set.preset.${id}` as const)));
+  const ratesHelp = h('p', { class: 'muted' }, t('set.ratesHelp'));
+  const demoWarn = h('p', { class: 'warn-text' }, t('set.demoTuned')); // 示範是照預設調的
+  const rateLive = h('div', { class: 'muted live-readout' });
 
   const setThrottle = (change: Partial<ThrottleSettings>) => apply({ ...settings, throttle: { ...settings.throttle, ...change } });
   const thr = Object.fromEntries((['mid', 'hover', 'expo', 'limitPercent'] as const).map((k) => {
@@ -82,9 +151,15 @@ export function createSettingsPanel(initial: UserSettings, onChange: (s: UserSet
   const curve = h('select', { onchange: () => setThrottle({ curve: curve.value as ThrottleSettings['curve'] }) },
     ...THROTTLE_CURVES.map((v) => h('option', { value: v }, t(`set.curve.${v}` as const))));
   const limitType = h('select', { onchange: () => setThrottle({ limitType: limitType.value as ThrottleSettings['limitType'] }) },
-    ...THROTTLE_LIMIT_TYPES.map((v) => h('option', { value: v }, v[0]!.toUpperCase() + v.slice(1))));
-  const hoverLabel = h('label', {}, 'Hover ', thr.hover);
-  const thrCanvas = h('canvas', { width: 96, height: 96, title: t('set.thrTitle') });
+    ...THROTTLE_LIMIT_TYPES.map((v) => h('option', { value: v }, t(`set.limitType.${v}` as const))));
+  const hoverLabel = h('label', {}, `${t('set.hover')} `, thr.hover);
+  const thrCanvas = h('canvas', { width: 150, height: 150, title: t('set.thrTitle') });
+  // CREAFLY：「搖桿中間＝懸停」照目前機體算 Throttle Hover；「線性」恢復預設
+  const hoverBtn = h('button', { title: t('set.hoverCentreTip'), onclick: () => setThrottle(hoverAtCentre(settings.throttle, activeDrone(settings))) }, t('set.hoverCentre'));
+  const linearBtn = h('button', { onclick: () => setThrottle(linearThrottle(settings.throttle)) }, t('set.thrLinear'));
+  const thrHelp = h('p', { class: 'muted' }, t('set.thrHelp'));
+  const thrLive = h('div', { class: 'muted live-readout' });
+  let lastLive: Pick<ControlFrame, 'roll' | 'pitch' | 'yaw' | 'throttle'> | null = null;
 
   const file = h('input', { type: 'file', accept: 'application/json,.json' });
   file.hidden = true;
@@ -106,16 +181,17 @@ export function createSettingsPanel(initial: UserSettings, onChange: (s: UserSet
   const craft = createCraftSettings(apply);
 
   root.append(
-    h('div', {}, h('h2', {}, 'Rate profile'), slot, name, h('label', {}, `${t('set.type')} `, type), quickLabel,
+    h('div', {}, h('h2', {}, t('set.rateProfile')), slot, name, h('label', {}, `${t('set.type')} `, type), quickLabel,
       h('p', { class: 'muted' }, t('set.ratesSource'))),
+    h('div', {}, h('h2', {}, t('set.presets')), h('div', { class: 'preset-row' }, ...presetBtns), demoWarn, ratesHelp),
     h('div', {}, h('table', {},
       h('tr', {}, h('th'), ...heads, h('th', {}, t('set.fullStick'))),
-      ...RATE_AXES.map((axis) => h('tr', {}, h('th', { style: `color:${AXIS_COLOR[axis]}` }, axis), ...FIELDS.map((k) => h('td', {}, cells[axis][k])), full[axis])))),
-    h('div', {}, h('h2', {}, t('set.rateCurve')), rateCanvas),
-    h('div', {}, h('h2', {}, 'Throttle'), h('label', {}, `${t('set.curve')} `, curve),
+      ...RATE_AXES.map((axis) => h('tr', {}, h('th', { style: `color:${AXIS_COLOR[axis]}` }, t(`axis.${axis}` as const)), ...FIELDS.map((k) => h('td', {}, cells[axis][k])), full[axis])))),
+    h('div', {}, h('h2', {}, t('set.rateCurve')), rateCanvas, rateLive),
+    h('div', {}, h('h2', {}, t('set.throttle')), h('div', { class: 'preset-row' }, hoverBtn, linearBtn), h('label', {}, `${t('set.curve')} `, curve),
       h('label', {}, 'MID ', thr.mid), hoverLabel, h('label', {}, 'EXPO ', thr.expo),
-      h('label', {}, `${t('set.limit')} `, limitType, thr.limitPercent, '%')),
-    h('div', {}, h('h2', {}, t('set.thrCurve')), thrCanvas),
+      h('label', {}, `${t('set.limit')} `, limitType, thr.limitPercent, '%'), thrHelp),
+    h('div', {}, h('h2', {}, t('set.thrCurve')), thrCanvas, thrLive),
     ...craft.nodes,
     h('div', {}, h('h2', {}, t('set.save')), exportBtn, importBtn, resetBtn, file, msg),
   );
@@ -143,9 +219,55 @@ export function createSettingsPanel(initial: UserSettings, onChange: (s: UserSet
     for (const k of ['mid', 'hover', 'expo', 'limitPercent'] as const) thr[k].value = String(s.throttle[k]);
     hoverLabel.hidden = s.throttle.curve === 'legacy'; // 4.5 has no hover setting
     thr.limitPercent.disabled = s.throttle.limitType === 'off';
-    plot(rateCanvas, RATE_AXES.map((axis) => ({ color: AXIS_COLOR[axis], f: (x: number) => axisRate(x, p, axis) })), 2000);
-    plot(thrCanvas, [{ color: '#66bb6a', f: (x: number) => throttleCurve(x, s.throttle) }], 1);
+    const preset = matchingRatePreset(p);
+    RATE_PRESET_IDS.forEach((id, i) => presetBtns[i]!.classList.toggle('on', id === preset));
+    ratesHelp.hidden = p.type !== 'actual';
+    demoWarn.hidden = demoTuned(activeFc(s));
+    const centred = hoverAtCentre(s.throttle, activeDrone(s));
+    hoverBtn.classList.toggle('on', (['curve', 'mid', 'hover', 'expo'] as const).every((k) => s.throttle[k] === centred[k]));
+    draw();
   };
+
+  /** 兩張曲線圖；有即時搖桿時畫上目前的點和讀數。 */
+  const draw = () => {
+    const p = profile();
+    const top = Math.max(...RATE_AXES.map((axis) => maxRate(p, axis)));
+    const yMax = Math.min(2000, Math.max(500, Math.ceil((top * 1.1) / 250) * 250)); // 依最大轉速縮放，小 rates 也看得清楚
+    const step = yMax > 1000 ? 500 : 250;
+    const f = lastLive;
+    plot(rateCanvas, RATE_AXES.map((axis) => ({ color: AXIS_COLOR[axis], f: (x: number) => axisRate(x, p, axis) })), yMax, {
+      ticks: Array.from({ length: Math.floor(yMax / step) }, (_, i) => (i + 1) * step),
+      tickLabel: (y) => `${y}°/s`,
+      marks: f ? RATE_AXES.map((axis) => ({ x: Math.abs(f[axis]), y: Math.abs(axisRate(f[axis], p, axis)), color: AXIS_COLOR[axis] })) : [],
+    });
+    const thr = settings.throttle;
+    const hover = hoverThrottle(activeDrone(settings));
+    plot(thrCanvas, [{ color: '#66bb6a', f: (x: number) => throttleCurve(x, thr) }], 1, {
+      ticks: [0.25, 0.5, 0.75],
+      hLine: { y: hover, color: '#ffb74d', label: t('set.hoverLine', { pct: Math.round(hover * 100) }) },
+      marks: f ? [{ x: f.throttle, y: throttleCurve(f.throttle, thr), color: '#66bb6a' }] : [],
+    });
+    rateLive.replaceChildren(...(f ? RATE_AXES.map((axis) => h('div', { style: `color:${AXIS_COLOR[axis]}` },
+      t('set.liveRate', { axis: t(`axis.${axis}` as const), stick: Math.round(Math.abs(f[axis]) * 100), dps: Math.round(Math.abs(axisRate(f[axis], p, axis))) }))) : []));
+    setText(thrLive, f ? t('set.liveThr', { stick: Math.round(f.throttle * 100), out: Math.round(throttleCurve(f.throttle, thr) * 100) }) : '');
+  };
+
   render(initial);
-  return render;
+  return {
+    render,
+    live: (frame) => {
+      if (root.hidden || root.offsetParent === null) return;
+      if (!frame) {
+        if (lastLive) {
+          lastLive = null;
+          draw();
+        }
+        return;
+      }
+      const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
+      if (lastLive && near(lastLive.roll, frame.roll) && near(lastLive.pitch, frame.pitch) && near(lastLive.yaw, frame.yaw) && near(lastLive.throttle, frame.throttle)) return;
+      lastLive = { roll: frame.roll, pitch: frame.pitch, yaw: frame.yaw, throttle: frame.throttle };
+      draw();
+    },
+  };
 }

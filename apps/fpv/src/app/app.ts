@@ -111,15 +111,15 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
     onReset: () => nextAttempt(),
     onCamera: (camera) => {
       save({ ...settings, camera });
-      renderSettings(settings); // keep the settings panel's copy current
+      settingsPanel.render(settings); // keep the settings panel's copy current
     },
   });
   scene.setDroneScale(view.droneScale);
   scene.setShadows(prefs.shadows);
-  const renderSettings = createSettingsPanel(settings, (next) => {
+  const settingsPanel = createSettingsPanel(settings, (next) => {
     const craftOrWind = JSON.stringify([settings.drone, settings.wind]) !== JSON.stringify([next.drone, next.wind]);
     save(next);
-    renderSettings(next);
+    settingsPanel.render(next);
     syncCamera(view, next.camera);
     try {
       if (craftOrWind) configure({ drone: activeDrone(next), wind: next.wind }); // a new airframe or wind restarts the attempt
@@ -232,6 +232,7 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
       calPrompt(snap);
       source.classList.toggle('warn-text', snap.connection === 'Connected'); // a radio is there but cannot fly yet
       sticks(flown ? f.sample.input : live.frame, shownArmed, now, toggles.demo.checked ? f.demo : null, f.sticksBy);
+      settingsPanel.live(flown ? f.sample.input : live.frame); // CREAFLY：控制設定的曲線上標出目前搖桿
       panels(f.sample, shownArmed, f.rotation0, arena, view.goggle, f.replaying && f.attempt ? f.attempt.drone : session.config.drone); // weight of the craft shown
       ruler(f.upTo, f.sample, arena, collisionRadiusM(DEFAULT_DRONE));
       phasePanel({
