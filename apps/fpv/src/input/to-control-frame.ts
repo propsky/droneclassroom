@@ -66,5 +66,6 @@ export function toControlFrame(raw: RawSample, profile: Profile, t: number = raw
     throttle: throttleAxis(rawAxis(raw, channels.throttle.index), channels.throttle),
     arm: profile.arm ? armSwitch(raw, profile.arm) : keyArm,
     mode: 'acro',
+    turtle: profile.turtle ? armSwitch(raw, profile.turtle) : false,
   };
 }

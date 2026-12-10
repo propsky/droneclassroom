@@ -15,6 +15,7 @@
 > - 樹的碰撞外形改成跟畫出來的一樣：原版樹冠是一整根圓柱（從 0.2 倍樹高到樹頂都是樹冠半徑），但畫的是越往上越細的錐或幾團橢球，所以外部視角看起來還差一截就判定「撞到樹」（灰樹頂附近差了 2 m 以上）。現在針葉樹冠是照四層錐外輪廓的旋轉體、闊葉是那幾團橢球（跟著樹一起轉），樹幹半徑也跟畫的一樣；尺寸都放在 `src/physics/tree-shape.ts`，畫面和碰撞共用（`tests/tree-meshes.test.ts` 檢查兩邊對得上）。
 > - 控制設定（Rates／油門）做成學生用得上：一鍵套用 Rates 起點（新手、空拍平順、Betaflight 預設、競速，都是 Actual 類型，`src/fc/presets.ts`）、「搖桿中間＝懸停」（照目前機體算 Throttle Hover，MID 0.5、EXPO 0.3）與「恢復線性」；曲線圖加格線、°/s 刻度、這台機體的懸停虛線，飛的時候即時標出目前搖桿位置與讀數（「橫滾 40% → 180°/s」）；欄位與說明改中文。招式示範與判定是照 Betaflight 預設＋線性油門調的（其他設定下有些示範飛不完），設定不同時面板會提醒練招式先切回預設（`demoTuned`，測試在 `tests/presets.test.ts`）。
 > - 遙控器分頁加「飛控模式開關」（像 Betaflight 的 Modes）：指定一個撥桿，下／中／上各切到一種模式（預設 自穩／半自穩／手動），目前撥到的那段亮框；開關換段時（含一開始）標題列的飛控模式跟著切，重新校正會保留（`src/input/profile.ts` 的 `modeSwitch`、`src/input/radio-controls.ts`，測試 `tests/mode-switch.test.ts`、e2e「飛控模式開關」）。
+> - 墜毀之後（`src/physics/wreck.ts`）：原版墜毀就定格在撞到的地方（撞樹會掛在半空）。現在殘骸照重力掉下來（沿樹冠、鼓面滑），停成正面朝上或翻倒。正面朝上：上鎖再解鎖就恢復、可以再起飛；翻倒：翻龜（Betaflight flip over after crash）——開翻龜（鍵盤 T、遙控器分頁可指派翻龜開關）、解鎖、右搖桿往要翻的方向推，翻正後上鎖再解鎖。墜毀畫面在殘骸停住後縮成上方橫幅並提示下一步；自由飛行翻正後的起飛是新的一筆紀錄。招式的判定不變（墜毀仍是失敗）。測試：`tests/wreck.test.ts`（含整段 Session 流程）。
 > - 左上加「← CREAFLY」：內嵌時（`?embed=1`）通知模擬器關掉 V2，直接開時回上一層；開發伺服器固定 5176、base `/v2/`。
 > - 產生 `public/skills.json`（能飛的 63 招、繁中名稱與說明；`src/skills/manifest.ts`），給模擬器的選單用；`tests/skills-manifest.test.ts` 檢查它和目錄一致（`UPDATE_MANIFEST=1 pnpm test` 重新產生）。
 > - 飛行模型接縫 `src/physics/flight-model.ts`（`SimConfig.flight`，預設原作模型），之後接四馬達／擬真模型用。

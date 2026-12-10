@@ -9,6 +9,8 @@ export interface DroneState {
   landed: boolean; // resting on the floor
   crashed: boolean; // frozen until reset
   crashReason: string | null;
+  /** CREAFLY：殘骸停住、擺正後看過一次上鎖：再解鎖就恢復（見 physics/wreck.ts） */
+  rearm?: boolean;
 }
 
 export function restingAt(point: Vec3, radius: number, q: Quat = IDENTITY): DroneState {

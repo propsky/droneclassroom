@@ -8,6 +8,7 @@ import type { GoggleSettings } from '../render/scene-view';
 import type { FlightSample } from '../sim/sample';
 import { createGoggleOsd } from './goggle-osd';
 import { flightModeName } from './mode-difficulty';
+import { isUpright } from '../physics/wreck';
 import { byId, h, setText } from './dom';
 
 const fmt = (v: number, digits = 0) => (Object.is(Math.round(v), -0) ? 0 : v).toFixed(digits);
@@ -35,6 +36,7 @@ export function createFlightPanels() {
   const readout = byId('ext-readout');
   const overlay = byId('crash-overlay');
   const reason = byId('crash-reason');
+  const crashHint = byId('crash-hint');
   const osd = {
     throttle: byId('osd-throttle'), alt: byId('osd-alt'), arm: byId('osd-arm'), rot: byId('osd-rot'), time: byId('osd-time'),
   };
@@ -88,5 +90,10 @@ export function createFlightPanels() {
 
     overlay.hidden = !s.state.crashed;
     setText(reason, s.state.crashed ? t('crash.title', { reason: s.state.crashReason ?? '' }) : '');
+    // CREAFLY：殘骸停住後改成上方橫幅（看得到翻龜），並提示怎麼再飛
+    const resting = s.state.crashed && s.state.landed;
+    overlay.classList.toggle('banner', resting);
+    setText(crashHint, !resting ? '' : isUpright(s.state) ? t(s.state.rearm ? 'crash.hintRearm' : 'crash.hintUpright')
+      : `${t('crash.hintTurtle')}${s.input.turtle ? `（${t('crash.turtleOn')}）` : ''}`);
   };
 }

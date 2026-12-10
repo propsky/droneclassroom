@@ -6,6 +6,7 @@ export interface ControlFrame {
   throttle: number; // 0..1
   arm: boolean;
   mode: 'acro' | 'angle' | 'horizon' | 'dji-p' | 'dji-s' | 'dji-a'; // flight mode in effect for this frame (recorded, so replay matches)
+  turtle?: boolean; // CREAFLY：翻龜開關（只在墜毀後的殘骸上有作用，見 physics/wreck.ts）
 }
 
 export interface DeviceInfo {

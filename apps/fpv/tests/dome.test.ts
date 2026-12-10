@@ -33,10 +33,11 @@ describe('dome stadium', () => {
   });
 
   it('a climb stops at the roof height of that spot', () => {
-    const centre = fly(airborneAt(vec3(0, 50, 0)), { throttle: 1 }, 4000).at(-1)!;
+    const hit = (ss: ReturnType<typeof fly>) => ss.find((x) => x.state.crashed)!; // 撞到那一刻（之後殘骸會掉下去）
+    const centre = hit(fly(airborneAt(vec3(0, 50, 0)), { throttle: 1 }, 4000));
     expect(centre.state.pos.y).toBeCloseTo(65 - 0.11, 1);
     expect(centre.state.crashReason).toMatch(/天花板/);
-    const edge = fly(airborneAt(vec3(70, 30, 0)), { throttle: 1 }, 4000).at(-1)!;
+    const edge = hit(fly(airborneAt(vec3(70, 30, 0)), { throttle: 1 }, 4000));
     expect(edge.state.pos.y).toBeCloseTo(domeRoof(DOME, Math.hypot(edge.state.pos.x, edge.state.pos.z)) - 0.11, 1);
   });
 

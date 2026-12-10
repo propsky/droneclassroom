@@ -191,3 +191,31 @@ test('遙控器的飛控模式開關：撥到下／中／上，標題列的飛�
   await expect(page.locator('.mode-switch .sw-pos.on')).toContainText('下');
   expect(errors).toEqual([]);
 });
+
+test('摔機後：殘骸掉回地上、墜毀變成上方橫幅並提示怎麼再飛；再解鎖就能起飛（翻倒與翻龜的流程在 apps/fpv 的 wreck 測試）', async ({ page }) => {
+  test.setTimeout(120_000); // 無頭瀏覽器幀率低，掉落慢
+  const errors = watchErrors(page);
+  await page.goto(`${V2}?lang=zh-TW&flight=acro`);
+  await page.locator('dialog#about .actions button').click();
+  await page.locator('#ext-canvas').click();
+  const alt = async () => Number((await page.locator('#osd-alt').innerText()).match(/[\d.]+/)?.[0]);
+  const hint = page.locator('#crash-hint');
+
+  // 爬高後在空中上鎖：掉下來摔在地上（機身是正的）
+  await page.keyboard.press('Space');
+  await page.keyboard.down('KeyW');
+  await expect.poll(alt, { timeout: 15_000 }).toBeGreaterThan(4);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#crash-reason')).toContainText('墜毀', { timeout: 40_000 });
+  await expect(page.locator('#crash-overlay')).toHaveClass(/banner/, { timeout: 10_000 });
+  await expect(hint).toContainText('已上鎖：再解鎖');
+  expect(await alt()).toBeLessThan(0.5); // 沒有掛在半空
+
+  await page.keyboard.press('Space');
+  await expect(page.locator('#crash-overlay')).toBeHidden();
+  await page.keyboard.down('KeyW');
+  await expect.poll(alt, { timeout: 15_000 }).toBeGreaterThan(1);
+  await page.keyboard.up('KeyW');
+  expect(errors).toEqual([]);
+});

@@ -8,6 +8,7 @@ import { DEG, scale } from '../math/vec3';
 import type { Arena } from '../physics/arena';
 import { restingAt, type DroneState } from '../physics/state';
 import { STEP_MS } from '../physics/step';
+import { wreckStep } from '../physics/wreck';
 import { RATE_BODY, type FlightModel } from '../physics/flight-model';
 import { NEUTRAL, type InputTimeline } from './input-timeline';
 import type { FlightSample } from './sample';
@@ -61,7 +62,9 @@ export class FlightSim {
         const air = this.config.wind ? windAt(this.config.wind, this.time) : undefined;
         const cmd = command(input, this.config.fc, this.config.drone, this.state, this.memory);
         this.memory = cmd.memory;
-        this.state = (this.config.flight ?? RATE_BODY).step(this.state, cmd, this.config.drone, this.config.arena, undefined, air, this.time);
+        this.state = this.state.crashed // CREAFLY：墜毀後是殘骸：掉下來、停住、翻龜
+          ? wreckStep(this.state, input, this.config.drone, this.config.arena, STEP_MS / 1000, this.time)
+          : (this.config.flight ?? RATE_BODY).step(this.state, cmd, this.config.drone, this.config.arena, undefined, air, this.time);
         const r = pilotRates(this.state.omega);
         const dt = STEP_MS / 1000;
         this.rotation = { roll: this.rotation.roll + r.roll * dt, pitch: this.rotation.pitch + r.pitch * dt, yaw: this.rotation.yaw + r.yaw * dt };

@@ -59,6 +59,14 @@ export function createControllerPanel(input: InputController) {
   });
   const swRows = (['ctrl.swLow', 'ctrl.swMid', 'ctrl.swHigh'] as const).map((key, pos) => h('label', { class: 'sw-pos' }, `${t(key)} `, swModes[pos]!));
   const swNote = h('div', { class: 'muted' }, t('ctrl.swNote'));
+  // CREAFLY：翻龜開關（撥桿撥到上半、或按住按鈕＝開）
+  const turtleSel = h('select', { onchange: () => run(() => {
+    const [kind, i] = turtleSel.value.split(':');
+    const index = Number(i);
+    input.setTurtle(kind === 'a' ? { kind: 'axis', index, threshold: 0, onAbove: true } : kind === 'b' ? { kind: 'button', index, onPressed: true } : null);
+  }) });
+  const turtleState = h('span', { class: 'muted' });
+  const turtleNote = h('div', { class: 'muted' }, t('ctrl.turtleNote'));
 
   const selects = Object.fromEntries(STICK_CHANNELS.map((n) => [n, h('select')])) as Record<string, HTMLSelectElement>;
   const inverts = Object.fromEntries(STICK_CHANNELS.map((n) => [n, h('input', { type: 'checkbox' })])) as Record<string, HTMLInputElement>;
@@ -72,7 +80,8 @@ export function createControllerPanel(input: InputController) {
     h('div', {}, h('h2', {}, t('ctrl.title')), device, h('div', {}, `${t('ctrl.status')} `, conn), h('div', {}, `${t('ctrl.rate')} `, rate), h('div', {}, `${t('axis.arm')} `, armInfo), h('div', {}, bindInfo), h('div', {}, calibrate, ' ', clear), borrowRow),
     h('div', { class: 'raw' }, h('h2', {}, t('ctrl.raw')), axes, buttons),
     h('div', {}, h('h2', {}, t('ctrl.mapping')), mapping, h('label', {}, `${t('ctrl.deadzone')} `, deadzone)),
-    h('div', { class: 'mode-switch' }, h('h2', {}, t('ctrl.modeSwitch')), h('label', {}, `${t('ctrl.swAxis')} `, swAxis), ...swRows, swNote),
+    h('div', { class: 'mode-switch' }, h('h2', {}, t('ctrl.modeSwitch')), h('label', {}, `${t('ctrl.swAxis')} `, swAxis), ...swRows, swNote,
+      h('h2', {}, t('ctrl.turtle')), h('label', {}, turtleSel, ' ', turtleState), turtleNote),
   );
   byId('messages').append(msg); // always visible, whatever settings tab is open
 
@@ -131,6 +140,21 @@ export function createControllerPanel(input: InputController) {
       if (profileSwitch && document.activeElement !== sel) sel.value = profileSwitch.modes[i]!;
       swRows[i]!.classList.toggle('on', pos === i);
     });
+    // 翻龜開關：搖桿、解鎖／暫停／重來、模式開關用掉的軸與按鈕不列
+    const usedAxes = [...sticks, ...(prof?.modeSwitch ? [prof.modeSwitch.index] : [])];
+    const usedButtons = prof ? [prof.arm, prof.pause, prof.reset].flatMap((x) => (x?.kind === 'button' ? [x.index] : [])) : [];
+    const buttonCount = raw?.buttons.length ?? 0;
+    const tKey = `${usedAxes.join(',')}|${usedButtons.join(',')}|${axisCount}|${buttonCount}`;
+    if (turtleSel.dataset.key !== tKey) {
+      turtleSel.dataset.key = tKey;
+      turtleSel.replaceChildren(h('option', { value: '' }, t('ctrl.unbound')),
+        ...Array.from({ length: axisCount }, (_, i) => i).filter((i) => !usedAxes.includes(i)).map((i) => h('option', { value: `a:${i}` }, t('ctrl.turtleAxis', { index: i }))),
+        ...Array.from({ length: buttonCount }, (_, i) => i).filter((i) => !usedButtons.includes(i)).map((i) => h('option', { value: `b:${i}` }, `button ${i}`)));
+    }
+    const tb = prof?.turtle;
+    turtleSel.disabled = !prof;
+    if (document.activeElement !== turtleSel) turtleSel.value = tb ? `${tb.kind === 'axis' ? 'a' : 'b'}:${tb.index}` : '';
+    setText(turtleState, tb ? t(snap.frame?.turtle ? 'ctrl.turtleOn' : 'ctrl.turtleOff') : '');
     deadzone.disabled = !snap.profile;
     if (snap.profile && document.activeElement !== deadzone) deadzone.value = String(snap.profile.deadzone);
 

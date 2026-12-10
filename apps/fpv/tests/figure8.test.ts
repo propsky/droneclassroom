@@ -101,7 +101,7 @@ describe('truck', () => {
     const sim = new FlightSim(CONFIG);
     sim.reset(sim.settings, restingAt(vec3(at.x, 0, at.z), 0.15));
     sim.advanceTo(when + 2000, tl);
-    expect(sim.latest.state.crashed).toBe(true);
+    expect(sim.latest.state.crashed).toBe(true); // 沒解鎖時被撞：要解鎖才恢復，墜毀不會一閃就不見
     expect(sim.latest.state.crashReason).toContain('卡車');
   });
 

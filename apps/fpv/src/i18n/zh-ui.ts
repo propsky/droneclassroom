@@ -425,4 +425,10 @@ export const ZH_UI = {
   'ctrl.swMid': "中",
   'ctrl.swHigh': "上",
   'ctrl.swNote': "像 Betaflight 的 Modes：選一個撥桿（撥一下，看上面哪一軸在動），下／中／上各切到一種模式；目前撥到的那段會亮框。兩段開關只會用到下和上。",
+  'keys.turtle': "翻龜（墜毀翻倒後）",
+  'ctrl.turtle': "翻龜開關",
+  'ctrl.turtleAxis': "axis {index}（撥到上半＝開）",
+  'ctrl.turtleOn': "目前：開",
+  'ctrl.turtleOff': "目前：關",
+  'ctrl.turtleNote': "Betaflight 的 flip over after crash：墜毀翻倒後開翻龜、解鎖，右搖桿往要翻的方向推，馬達反轉把飛機翻正。只有翻倒時有作用，飛行中開著不影響。鍵盤用 T。",
 } as const;

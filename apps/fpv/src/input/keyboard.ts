@@ -7,6 +7,7 @@ export const KEY_HELP: readonly [keys: string, action: UiKey][] = [
   ['A D', 'keys.yaw'],
   ['↑ ↓ ← →', 'keys.pitchRoll'],
   ['Space', 'keys.arm'],
+  ['T', 'keys.turtle'],
   ['R', 'keys.reset'],
   ['P', 'keys.pause'],
   ['C', 'keys.view'],
@@ -15,7 +16,7 @@ export const KEY_HELP: readonly [keys: string, action: UiKey][] = [
   ['1–3', 'keys.modes'],
 ];
 
-const HANDLED = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
+const HANDLED = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyT']);
 const THROTTLE_PER_S = 0.5; // W/S move the throttle 50 % per second; it stays where it is left
 const STICK_RISE_PER_S = 4; // arrows reach full stick in 250 ms
 const STICK_RETURN_PER_S = 8; // and spring back to centre in 125 ms
@@ -29,6 +30,7 @@ export class KeyboardSticks {
   private throttle = 0;
   private sticks = { roll: 0, pitch: 0, yaw: 0 };
   private arm = false;
+  private turtle = false; // CREAFLY：T 切換翻龜（像遙控器上的開關）
   private armFrame = false; // CREAFLY：剛按 Space arm，下一幀油門維持 0
   private last: number | null = null;
 
@@ -49,6 +51,7 @@ export class KeyboardSticks {
         this.armFrame = true; // 下一幀固定油門 0：幀率低時緊接著按 W，也不會在 arm 那一刻就超過 5% 被擋
       }
     }
+    if (code === 'KeyT' && !this.down.has(code)) this.turtle = !this.turtle;
     if (HANDLED.has(code)) this.down.add(code);
   }
 
@@ -77,6 +80,6 @@ export class KeyboardSticks {
       const rate = targets[k] === 0 ? STICK_RETURN_PER_S : STICK_RISE_PER_S;
       this.sticks[k] = approach(this.sticks[k], targets[k], rate * dt);
     }
-    return { t: now, ...this.sticks, throttle: this.throttle, arm: this.arm, mode: 'acro' };
+    return { t: now, ...this.sticks, throttle: this.throttle, arm: this.arm, mode: 'acro', turtle: this.turtle };
   }
 }

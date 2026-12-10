@@ -1,3 +1,4 @@
+import type { DroneState } from '../src/physics/state';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DRONE, hoverThrottle } from '../src/config/drone';
 import { LINEAR_PHASE2, pilotRates } from '../src/fc/rates';
@@ -81,7 +82,7 @@ describe('flight model', () => {
     expect(fly([...descend, climb]).state.landed).toBe(false);
   });
 
-  it('crashes when it falls hard, and stays frozen', () => {
+  it('crashes when it falls hard, and stays crashed (disarming alone does not bring it back)', () => {
     const s = fly([[800, { throttle: 0.45 }], [3000, { arm: false }]]).state;
     expect(s.crashed).toBe(true);
     expect(s.crashReason).toMatch(/地面/);
@@ -93,9 +94,12 @@ describe('flight model', () => {
     expect(wall.crashed).toBe(true);
     expect(wall.pos.z).toBeGreaterThanOrEqual(-50 + 0.11);
     expect(wall.pos.y).toBeLessThanOrEqual(15 - 0.11);
-    const roof = fly([[4000, { throttle: 1 }]], ARENAS.gym).state;
+    let roof: DroneState | null = null; // 撞到天花板那一刻（之後殘骸會掉下去）
+    const sim = new FlightSim({ drone: DEFAULT_DRONE, arena: ARENAS.gym, fc: FC }, (x) => { if (x.state.crashed) roof ??= x.state; });
+    sim.advanceTo(4000, script([[4000, { throttle: 1 }]]));
     expect(roof).toMatchObject({ crashed: true, pos: { y: 15 - 0.11 } });
-    expect(roof.crashReason).toMatch(/天花板/);
+    expect(roof!.crashReason).toMatch(/天花板/);
+    expect(sim.latest.state).toMatchObject({ crashed: true, landed: true, pos: { y: 0.11 } }); // 掉回地上
   });
 });
 

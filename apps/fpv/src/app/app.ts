@@ -220,7 +220,7 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
       // 暫停中：提示按 Space 開始（上面的 keydown 會解除暫停）
       keyboardArmed = !!keys && live.armed;
       const watchingDemo = !!skill && session.mode === 'demo' && !f.replaying;
-      creaflyHint(!keys || snap.wizard || f.replaying ? null
+      creaflyHint(!keys || snap.wizard || f.replaying || f.sample.state.crashed ? null // 墜毀時看墜毀橫幅的提示
         : watchingDemo ? 'demo'
           : pause.paused ? (live.armed ? null : 'paused')
             : flown ? null : !live.armed ? 'arm' : keys.frame.throttle < 0.05 ? 'throttle' : null);

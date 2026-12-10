@@ -153,4 +153,8 @@ export const ZH_CORE = {
   'maneuver.double-backflip.name': "連續後空翻兩圈",
   'maneuver.half-yaw.name': "原地轉半圈",
   'maneuver.yaw-spin.name': "原地自轉一圈",
+  'crash.hintUpright': "飛機是正的：先上鎖再解鎖（Space 按兩下／解鎖開關關掉再打開）就能再起飛，或按 R 重來。",
+  'crash.hintRearm': "已上鎖：再解鎖（Space／解鎖開關）就能起飛。",
+  'crash.hintTurtle': "翻倒了：開翻龜（T／遙控器翻龜開關）→ 解鎖 → 右搖桿（方向鍵）往要翻的方向推；翻正後上鎖就能再飛。或按 R 重來。",
+  'crash.turtleOn': "翻龜已開",
 } as const;

@@ -425,4 +425,10 @@ export const UK_UI: UiTable = {
   'ctrl.swMid': "Mid",
   'ctrl.swHigh': "High",
   'ctrl.swNote': "Like Betaflight Modes: pick a switch (flip it and watch which axis moves above); low / mid / high each select a mode, and the current position is outlined. A two-position switch only uses low and high.",
+  'keys.turtle': "Turtle (after a crash, upside down)",
+  'ctrl.turtle': "Turtle switch",
+  'ctrl.turtleAxis': "axis {index} (upper half = on)",
+  'ctrl.turtleOn': "now: on",
+  'ctrl.turtleOff': "now: off",
+  'ctrl.turtleNote': "Betaflight flip over after crash: upside down after a crash, turn turtle on, arm, and push the right stick the way to flip; the motors spin backwards and turn the craft over. It only acts on a crashed craft. Keyboard: T.",
 };

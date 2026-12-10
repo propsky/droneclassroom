@@ -154,4 +154,8 @@ export const JA_CORE: CoreTable = {
   'maneuver.double-backflip.name': "Double Backflip",
   'maneuver.half-yaw.name': "Half Yaw",
   'maneuver.yaw-spin.name': "Yaw Spin",
+  'crash.hintUpright': "Right side up: disarm, then arm again (Space twice / arm switch off and on) to take off, or press R to start over.",
+  'crash.hintRearm': "Disarmed: arm again (Space / arm switch) to take off.",
+  'crash.hintTurtle': "Upside down: turtle on (T / radio turtle switch) → arm → push the right stick (arrows) the way to flip; disarm once it is upright to fly again. Or press R.",
+  'crash.turtleOn': "turtle on",
 };

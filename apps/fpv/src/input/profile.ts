@@ -42,6 +42,7 @@ export interface Profile {
   reset?: ArmBinding; // optional radio control for reset (fires when it turns on)
   deadzone: number; // 0..MAX_DEADZONE, not applied to throttle
   modeSwitch?: ModeSwitch; // CREAFLY：optional flight-mode switch
+  turtle?: ArmBinding; // CREAFLY：optional turtle (flip over after crash) switch
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -93,7 +94,7 @@ export function validateProfile(value: unknown): Profile | string {
   const indices = STICK_CHANNELS.map((n) => (channels[n] as AxisCal).index);
   if (new Set(indices).size !== indices.length) return 'two channels share one axis';
   const bound: [string, ArmBinding][] = [];
-  for (const name of ['arm', 'pause', 'reset'] as const) {
+  for (const name of ['arm', 'pause', 'reset', 'turtle'] as const) {
     if (value[name] === undefined) continue; // all three are optional (no arm: keyboard Space arms)
     const problem = bindingError(name, value[name]);
     if (problem) return problem;

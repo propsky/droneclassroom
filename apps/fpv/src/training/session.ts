@@ -138,6 +138,8 @@ export class Session {
       // Free flight: every takeoff→landing is its own attempt; after a crash wait for reset. A skill waits for reset.
       if (!this.tr.skill && !this.current.state.crashed) this.newRecording();
     }
+    // CREAFLY：自由飛行墜毀後翻龜／擺正又能飛了：下一次起飛是新的一筆
+    if (!this.tr.skill && this.finished && this.endT !== null && !this.current.state.crashed) this.newRecording();
   }
 
   private newRecording(): void {
