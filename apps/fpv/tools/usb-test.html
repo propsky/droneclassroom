@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>遙控器 USB 測試</title>
+<style>
+  body { font: 15px system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+  button { margin: 3px; padding: 6px 12px; }
+  button.active { background: #c62828; color: #fff; }
+  pre, textarea { width: 100%; box-sizing: border-box; background: #f4f4f4; color: #111; padding: 8px; }
+  textarea { height: 280px; font-family: monospace; }
+  .warn { background: #fff3cd; color: #5c4400; padding: 8px; border-radius: 4px; }
+  details { margin: 8px 0; }
+  input { padding: 5px; width: 16em; }
+</style>
+</head>
+<body>
+<h1>遙控器 USB 測試</h1>
+<p>1. 用 USB 接上電腦，遙控器選 Joystick（HID）。2. 動一下搖桿，瀏覽器才會露出裝置。3. 逐一按下列步驟：按一次開始、做動作、再按一次結束。4. 每個開關或按鈕各新增一個步驟，一次只動一個。5. 複製報告。</p>
+<details>
+<summary>沒有出現裝置？</summary>
+<ul>
+<li>確認遙控器有跳出 USB 選單並選了 Joystick（HID），不是 Storage 或 Serial。</li>
+<li>USB-C 對 USB-C 線沒反應時，改用 USB-A 對 USB-C 線（可經 HUB 或 USB-C 轉 A 轉接頭）：有些遙控器在 C 對 C 時電腦不供電。</li>
+<li>先推動搖桿或撥開關：瀏覽器要收到輸入才會讓網頁看到裝置。</li>
+<li>EdgeTX／OpenTX：模型設定的 USB Joystick 若是 Advanced 而沒有把通道設成軸，電腦只會收到按鈕；改用 Classic，或把 CH1–CH4 設成軸後套用。</li>
+</ul>
+</details>
+<p>裝置：<select id="device"></select></p>
+<p id="noaxes" class="warn" hidden>這個裝置沒有回報任何搖桿軸，只有按鈕。請到遙控器的 USB Joystick 設定改用 Classic 模式，或把 CH1–CH4 設成軸，再重新接上。</p>
+<pre id="live">尚未偵測到裝置，請動搖桿。</pre>
+<div id="steps"></div>
+<p><input id="switch-name" placeholder="開關名稱，例如 SA（可留空）"> <button id="add-switch">＋ 新增開關／按鈕步驟</button></p>
+<div id="switch-steps"></div>
+<p><button id="copy">複製報告</button> <span id="msg"></span></p>
+<textarea id="report" readonly></textarea>
+<script>
+// Mode 2 stick steps; switches differ per radio, so the user adds one step per switch.
+const STEPS = [
+  '靜置3秒(搖桿置中,油門最低)', '左桿:最低→最高→最低(油門)', '左桿:左→右→中(yaw)',
+  '右桿:上→下→中(pitch)', '右桿:左→右→中(roll)'
+];
+const BASE_STEPS = STEPS.length;
+const results = new Map();
+let active = null;
+let lastStamp = null;
+let stamps = [];
+const $ = (id) => document.getElementById(id);
+const fmt = (v) => v.toFixed(3);
+const pads = () => [...navigator.getGamepads()].filter(Boolean);
+
+function currentPad() {
+  const list = pads();
+  const select = $('device');
+  const key = list.map((p) => p.index + ':' + p.id).join('|');
+  if (select.dataset.key !== key) {
+    const chosen = select.value;
+    select.replaceChildren(...list.map((p) => new Option(p.id, p.index)));
+    if (list.some((p) => String(p.index) === chosen)) select.value = chosen;
+    select.dataset.key = key;
+  }
+  return list.find((p) => String(p.index) === select.value);
+}
+
+function record(pad) {
+  if (!active) return;
+  pad.axes.forEach((v, i) => {
+    const r = active.axes[i] ?? { start: v, min: v, max: v, end: v };
+    active.axes[i] = { start: r.start, min: Math.min(r.min, v), max: Math.max(r.max, v), end: v };
+  });
+  pad.buttons.forEach((b, i) => {
+    const seen = active.buttons[i] ?? new Set();
+    active.buttons[i] = seen.add(b.pressed ? 1 : 0);
+  });
+}
+
+// Gaps over 250 ms mean the sticks were idle, so they do not count toward the rate.
+function rateText(now) {
+  stamps = stamps.filter((t) => now - t < 3000);
+  const gaps = stamps.slice(1).map((t, i) => t - stamps[i]).filter((g) => g <= 250);
+  if (gaps.length < 5) return '持續動搖桿以量測';
+  const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+  return `平均間隔 ${mean.toFixed(1)} ms (約 ${Math.round(1000 / mean)} Hz)`;
+}
+
+function stepLines(name) {
+  const r = results.get(name);
+  if (!r) return [`## ${name}: 未記錄`];
+  const axes = r.axes
+    .map((a, i) => ({ ...a, i }))
+    .filter((a) => a.max - a.min > 0.05 || name === STEPS[0])
+    .map((a) => `  axis${a.i} start=${fmt(a.start)} min=${fmt(a.min)} max=${fmt(a.max)} end=${fmt(a.end)}`);
+  const buttons = r.buttons.flatMap((s, i) => (s.size > 1 ? [`  button${i} 有切換`] : []));
+  const body = [...axes, ...buttons];
+  return [`## ${name}`, ...(body.length ? body : ['  無變化'])];
+}
+
+function buildReport(pad) {
+  if (!pad) return '尚未偵測到裝置';
+  return [
+    `UA: ${navigator.userAgent}`, `id: ${pad.id}`, `mapping: "${pad.mapping}"`,
+    `axes: ${pad.axes.length}, buttons: ${pad.buttons.length}`,
+    `更新率: ${results.get('rate') ?? '未量到'}`, ...STEPS.flatMap(stepLines)
+  ].join('\n');
+}
+
+function toggle(name, button) {
+  if (active && active.name !== name) { $('msg').textContent = `請先結束：${active.name}`; return; }
+  if (!active) {
+    if (!currentPad()) { $('msg').textContent = '尚未偵測到裝置'; return; }
+    active = { name, axes: [], buttons: [] };
+    button.classList.add('active');
+  } else {
+    results.set(name, active);
+    active = null;
+    button.classList.remove('active');
+    button.textContent = '✓ ' + name;
+  }
+  $('msg').textContent = '';
+  $('report').value = buildReport(currentPad());
+}
+
+function tick() {
+  const pad = currentPad();
+  $('noaxes').hidden = !pad || pad.axes.length > 0;
+  if (pad) {
+    if (pad.timestamp !== lastStamp) {
+      lastStamp = pad.timestamp;
+      stamps.push(performance.now());
+    }
+    record(pad);
+    const rate = rateText(performance.now());
+    if (rate.startsWith('平均')) results.set('rate', rate);
+    $('live').textContent = [
+      ...pad.axes.map((v, i) => `axis${i}: ${fmt(v)}`),
+      `按下的按鈕: ${pad.buttons.flatMap((b, i) => (b.pressed ? [i] : [])).join(', ') || '無'}`,
+      rate
+    ].join('\n');
+  } else {
+    $('live').textContent = '尚未偵測到裝置，請動搖桿。';
+  }
+  setTimeout(tick, 4);
+}
+
+function stepButton(name) {
+  const button = Object.assign(document.createElement('button'), { textContent: name });
+  button.onclick = () => toggle(name, button);
+  return button;
+}
+
+$('steps').append(...STEPS.map(stepButton));
+$('add-switch').onclick = () => {
+  const typed = $('switch-name').value.trim();
+  const name = typed ? `開關 ${typed}` : `開關 ${STEPS.length - BASE_STEPS + 1}`;
+  if (STEPS.includes(name)) { $('msg').textContent = `已經有「${name}」`; return; }
+  STEPS.push(name);
+  $('switch-steps').append(stepButton(name));
+  $('switch-name').value = '';
+  $('msg').textContent = '';
+};
+$('device').onchange = () => { results.clear(); active = null; stamps = []; };
+$('copy').onclick = async () => {
+  $('report').value = buildReport(currentPad());
+  try {
+    await navigator.clipboard.writeText($('report').value);
+    $('msg').textContent = '已複製';
+  } catch (error) {
+    $('report').select();
+    $('msg').textContent = `無法自動複製(${error.message})，請按 Ctrl/Cmd+C`;
+  }
+};
+if (navigator.getGamepads) tick();
+else $('live').textContent = '此瀏覽器不支援 Gamepad API';
+</script>
+</body>
+</html>

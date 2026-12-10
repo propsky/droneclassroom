@@ -72,7 +72,7 @@ export default defineConfig(({ mode }) => {
             '**/*.{js,css,html,json,svg,png,gif,cur,ico,webmanifest}',
             'blockly-media/*.{mp3,ogg,wav}', // Blockly 點擊音效（極小）
           ],
-          globIgnores: ['**/node_modules/**', 'teacher/**', 'admin/**', 'assets/**/*.wasm'],
+          globIgnores: ['**/node_modules/**', 'teacher/**', 'admin/**', 'v2/**', 'assets/**/*.wasm'],
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
           // 舊版 SW 的過期快取隨新版清掉
           cleanupOutdatedCaches: true,
@@ -80,17 +80,17 @@ export default defineConfig(({ mode }) => {
           // clientsClaim 只在「啟用」當下生效：首次安裝後立刻接管本頁（runtime cache 才能開始收 HDRI 等資產）
           skipWaiting: false,
           clientsClaim: true,
-          // SPA 導覽離線時回 index.html；老師後台、管理員面板與後端路徑不接管。
+          // SPA 導覽離線時回 index.html；老師後台、管理員面板、V2（FPV 動作教練，另一個網頁）與後端路徑不接管。
           // 老師試飛（?preview=1）也不接管：後台一直開著時新版 SW 永遠在等待，試飛會卡在舊版；
           // 走網路拿最新 index.html，新的 chunk 不在舊預快取裡，也會直接走網路。
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/teacher/, /^\/admin/, /^\/api\//, /^\/auth/, /^\/ws/, /[?&]preview=1(&|$)/],
+          navigateFallbackDenylist: [/^\/teacher/, /^\/admin/, /^\/v2(\/|$)/, /^\/api\//, /^\/auth/, /^\/ws/, /[?&]preview=1(&|$)/],
           runtimeCaching: [
-            // 後端 API / 登入 / 老師後台：一律不快取（同網域路徑）。
+            // 後端 API / 登入 / 老師後台 / V2：一律不快取（同網域路徑）。
             // WebSocket 握手不經 Service Worker，/ws 天生不受影響。
             {
               urlPattern: ({ url, sameOrigin }) =>
-                sameOrigin && /^\/(api|auth|teacher|admin)(\/|$)/.test(url.pathname),
+                sameOrigin && /^\/(api|auth|teacher|admin|v2)(\/|$)/.test(url.pathname),
               handler: 'NetworkOnly',
             },
             // 後端 API：一律不快取（VITE_API_URL 指定的獨立網域）

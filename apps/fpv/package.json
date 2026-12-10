@@ -1,0 +1,27 @@
+{
+  "name": "@creafly/fpv",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Adison Wu",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite --port 5176 --strictPort",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "description": "CREAFLY V2：FPV 動作教練（移植自 AdisonStudio/fpv-trainer，MIT）"
+}

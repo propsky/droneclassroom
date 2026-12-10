@@ -468,6 +468,13 @@ body.header-compact .header-timer .btn-ic {
 .level-btn.active > svg.ic {
   color: #fff;
 }
+/* V2 FPV 動作教練：開新分頁的入口，用品牌色框起來和一般關卡區分 */
+.level-v2-btn {
+  border-color: var(--brand);
+}
+.level-v2-btn > svg.ic {
+  color: var(--brand);
+}
 /* 已完成勾勾（帳號模式 progress_sync / complete_ack）：綠色小勾靠右 */
 .level-btn .lvl-check {
   display: inline-flex;

@@ -190,6 +190,9 @@ test.describe('遙控器設定（無硬體）', () => {
     expect((await config(page)).deadzone).toBeCloseTo(0.05);
     expect(await stored(page, `creafly_gamepad_calib:${XBOX}.invalid`)).toBe('{broken');
     await expect(page.locator('#toast')).toContainText('這支搖桿上次的設定讀不到');
+    // 前一支（和這支都是非標準）晚 2.5 秒的「非標準搖桿」提示不能蓋掉它
+    await page.waitForTimeout(3000);
+    await expect(page.locator('#toast')).not.toContainText('非標準搖桿');
   });
 
   test('手動關卡飛行中搖桿斷線 → 自動暫停；程式模式不暫停', async ({ page }) => {

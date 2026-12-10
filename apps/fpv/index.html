@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="app.title">FPV 動作教練</title>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <a id="creafly-back" class="creafly-back" href="../" title="回到 CREAFLY 模擬器">← CREAFLY</a>
+    <strong data-i18n="app.title">FPV 動作教練</strong>
+    <details id="skill-menu" class="menu skill-menu"></details>
+    <label id="mode-wrap"><span data-i18n="top.mode">模式</span> <select id="mode-select"></select></label>
+    <label id="side-wrap" hidden><span data-i18n="drill.side">方向</span> <select id="side-select"></select></label>
+    <label id="rotation-wrap" hidden title="" data-i18n-title="side.rotation.tip"><span data-i18n="side.rotation">輪替</span> <select id="rotation-select"></select></label>
+    <label id="mistake-wrap" hidden><span data-i18n="top.version">版本</span> <select id="mistake-select"></select></label>
+    <label data-i18n-title="top.flightTitle"><span data-i18n="top.flight">飛控</span> <select id="flight-mode"></select></label>
+    <label data-i18n-title="top.layoutTitle"><span data-i18n="top.layout">版面</span> <select id="layout-select"></select></label>
+    <label><span data-i18n="top.arena">場地</span> <select id="arena-select"><option value="gym" data-i18n="arena.gym">室內體育館</option><option value="dome" data-i18n="arena.dome">巨蛋</option><option value="grass" data-i18n="arena.grass">空曠草地</option></select></label>
+    <label><span data-i18n="top.lang">語言</span> <select id="lang-select"></select></label>
+    <span id="dummy-banner" class="warn" hidden data-i18n="top.dummy">DUMMY INPUT：假資料，沒有讀取遙控器</span>
+    <span id="input-source" class="muted"></span>
+    <span class="spacer"></span>
+    <span id="sound-controls" class="sound"></span>
+    <span id="fps" class="muted" data-i18n-title="top.fpsTitle"></span>
+    <span id="conn-pill" class="pill">Disconnected</span>
+    <span id="conn-device" class="muted"></span>
+  </header>
+
+  <!-- Row 1: goggle | splitter | external (L swaps sides) -->
+  <div class="views" id="views">
+    <section class="goggle panel">
+      <canvas id="goggle-canvas"></canvas>
+      <canvas id="osd-canvas" class="osd-canvas"></canvas>
+      <div class="osd">
+        <span id="osd-throttle" class="tl"></span><span id="osd-alt" class="tr"></span>
+        <span id="osd-arm" class="tc"></span><span class="crosshair">+</span>
+        <span id="osd-rot" class="bl"></span><span id="osd-time" class="br"></span>
+      </div>
+      <div class="toolbar bottom">
+        <label><span data-i18n="goggle.uptilt">鏡頭角度</span> <input id="uptilt" type="range" min="0" max="60" step="1"> <output id="uptilt-v"></output>°</label>
+        <label>FOV <input id="fov" type="range" min="70" max="150" step="1"> <output id="fov-v"></output>°</label>
+        <label data-i18n-title="goggle.scaleTitle"><input id="show-osd-scale" type="checkbox" checked> <span data-i18n="goggle.scale">刻度</span></label>
+      </div>
+      <div id="replay-badge" class="replay-badge" role="button" data-i18n-title="app.badgeTitle" hidden></div>
+      <div id="crash-overlay" class="overlay" hidden>
+        <p id="crash-reason"></p>
+        <button id="reset-btn">Reset（R）</button>
+      </div>
+    </section>
+    <div class="splitter" id="views-split" data-i18n-title="split.title"></div>
+    <section class="ext panel">
+      <canvas id="ext-canvas" data-i18n-title="ext.canvasTitle"></canvas>
+      <canvas id="alt-ruler" width="96" height="300"></canvas>
+      <div class="toolbar top-left">
+        <span id="view-buttons" class="seg"></span>
+        <button id="zoom-in" data-i18n-title="ext.zoomIn">＋</button><button id="zoom-out" data-i18n-title="ext.zoomOut">－</button>
+        <label><span data-i18n="ext.scale">機體</span> <select id="drone-scale"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>×</label>
+        <label><input id="shadows" type="checkbox" checked> <span data-i18n="ext.shadows">陰影</span></label>
+        <span id="chase-settings" hidden>
+          <label><span data-i18n="ext.distance">距離</span> <input id="chase-distance" type="number" min="0.5" max="20" step="0.5" value="5"> m</label>
+          <label><span data-i18n="ext.height">高度</span> <input id="chase-height" type="number" min="-2" max="10" step="0.5" value="1"> m</label>
+        </span>
+        <span class="sep"></span>
+        <details id="trail-menu" class="menu"></details>
+        <label><input id="show-ghosts" type="checkbox" checked> Ghost</label>
+        <label data-i18n-title="ext.spreadTitle"><input id="ghost-spread" type="checkbox"> <span data-i18n="ext.spread">展開</span></label>
+        <label data-i18n-title="ext.noseTitle"><input id="show-nose" type="checkbox" checked> <span data-i18n="ext.nose">機頭</span></label>
+      </div>
+      <div id="key-help" class="key-help" hidden></div>
+      <dl id="ext-readout" class="readout"></dl>
+      <button id="reset-corner" class="corner" data-i18n-title="ext.resetTitle">Reset（R）</button>
+    </section>
+  </div>
+
+  <div class="row-splitter" id="rows-split-1" data-i18n-title="split.rowTitle"></div>
+
+  <!-- Row 2: curves + metrics | feedback | causal -->
+  <div class="mid" id="mid">
+    <div class="analysis">
+      <section class="timeline panel" id="timeline-panel"></section>
+      <section class="metrics panel" id="metrics"></section>
+    </div>
+    <div class="splitter" id="mid-split-1" data-i18n-title="split.title"></div>
+    <section class="sticks panel">
+      <div class="stick-col">
+        <canvas id="stick-left" width="150" height="150"></canvas>
+        <dl><dt>Throttle</dt><dd id="v-throttle"></dd><dt>Yaw</dt><dd id="v-yaw"></dd></dl>
+      </div>
+      <div class="stick-col">
+        <canvas id="stick-right" width="150" height="150"></canvas>
+        <dl><dt>Pitch</dt><dd id="v-pitch"></dd><dt>Roll</dt><dd id="v-roll"></dd></dl>
+      </div>
+      <div class="stick-side">
+        <div id="v-arm" class="arm-state">DISARMED</div>
+        <label data-i18n-title="sticks.modeTitle"><span data-i18n="sticks.mode">搖桿</span> <select id="stick-mode"></select></label>
+        <label data-i18n-title="sticks.demoTitle"><input id="show-demo-stick" type="checkbox" checked> <span data-i18n="sticks.demo">示範對照</span></label>
+        <span class="legend"><i class="you"></i><span id="legend-main">你</span> <span id="legend-overlay-wrap"><i class="demo"></i><span id="legend-overlay">示範</span></span></span>
+      </div>
+    </section>
+    <div class="splitter" id="mid-split-2" data-i18n-title="split.title"></div>
+    <section class="causal panel">
+      <h2 data-i18n="causal.title">因果：搖桿 → 角速度 → 姿態 → 推力</h2>
+      <table id="causal"></table>
+    </section>
+  </div>
+
+  <div class="row-splitter" id="rows-split-2" data-i18n-title="split.rowTitle"></div>
+
+  <!-- Row 3: instructions | splitter | settings + messages -->
+  <div class="lower" id="lower">
+    <section class="phase panel" id="phase-panel"></section>
+    <div class="splitter" id="lower-split" data-i18n-title="split.title"></div>
+    <section class="bottom panel">
+      <nav class="tabs" id="tabs">
+        <button data-tab="controller" class="on" data-i18n="tab.controller">遙控器</button>
+        <button data-tab="settings-panel" data-i18n="tab.settings">控制設定</button>
+        <button data-tab="history-panel" data-i18n="tab.history">紀錄</button>
+      </nav>
+      <div id="controller" class="tab-body controller"></div>
+      <div id="settings-panel" class="tab-body settings" hidden></div>
+      <div id="history-panel" class="tab-body history" hidden></div>
+      <div id="messages" class="messages"></div>
+    </section>
+  </div>
+</div>
+
+<dialog id="wizard"></dialog>
+<dialog id="about"></dialog>
+<div id="fatal" class="fatal" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

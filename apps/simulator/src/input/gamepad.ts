@@ -45,7 +45,19 @@ function setGamepadConnected(on: boolean, id = ''): void {
   bus.emit('pad-connection', { kind: 'gamepad', connected: on, label: id || gamepadState.id });
 }
 
+/**
+ * 「非標準搖桿」提示晚 2.5 秒才送（先讓「偵測到搖桿」看得到）。
+ * 這期間換了搖桿或斷線，提示就不屬於現在這支了：取消，免得蓋掉新搖桿的訊息。
+ */
+let nonStandardHint: ReturnType<typeof setTimeout> | null = null;
+
+function cancelNonStandardHint(): void {
+  if (nonStandardHint !== null) clearTimeout(nonStandardHint);
+  nonStandardHint = null;
+}
+
 function disconnectGamepad(): void {
+  cancelNonStandardHint();
   selectDeviceProfile(null);
   gamepadState.index = null;
   gamepadState.id = '';
@@ -90,19 +102,21 @@ function connect(gp: Gamepad): void {
   if (gamepadState.connected && gamepadState.index === gp.index) return;
   gamepadState.index = gp.index;
   gamepadState.id = gp.id;
+  cancelNonStandardHint();
   // 先換成這支搖桿的設定，再通知 UI（設定面板顯示的死區、反轉才會是這支的）
-  const ownProfile = selectDeviceProfile(gp.id);
+  const profile = selectDeviceProfile(gp.id);
   setGamepadConnected(true, gp.id);
   const name = DeviceModel.displayName(gp.id).substring(0, 40);
   toast(
-    ownProfile ? `🎮 偵測到搖桿：${name}（已套用這支搖桿上次的設定）` : `🎮 偵測到搖桿：${name}`,
+    profile === 'own' ? `🎮 偵測到搖桿：${name}（已套用這支搖桿上次的設定）` : `🎮 偵測到搖桿：${name}`,
     'success',
   );
-  if (!gp.mapping) {
-    setTimeout(
-      () => toast('⚠ 非標準搖桿 — 點右上「搖桿」→ 開始校正精靈', 'warning'),
-      2500,
-    );
+  // 設定讀不到時已經提示「重新做通道對應」，不再用「非標準搖桿」蓋掉它
+  if (!gp.mapping && profile !== 'invalid') {
+    nonStandardHint = setTimeout(() => {
+      nonStandardHint = null;
+      toast('⚠ 非標準搖桿 — 點右上「搖桿」→ 開始校正精靈', 'warning');
+    }, 2500);
   }
 }
 

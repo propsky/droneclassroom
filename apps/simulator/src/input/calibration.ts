@@ -310,11 +310,13 @@ function deviceProfiles(): DeviceProfiles<GamepadConfig> | null {
 /**
  * 接上搖桿時呼叫：有這支搖桿自己的設定就套用；沒有就用共用存檔（= 以前的行為）。
  * id 為 null（斷線）只清掉目前的裝置，設定維持不動（斷線不該讓手感突然變掉）。
- * 回傳是否套用了這支搖桿自己的設定。
+ * 回傳用了哪一份：own＝這支搖桿自己的；invalid＝自己的讀不懂，改用共用（已提示重做通道對應）；shared＝本來就沒有。
  */
-export function selectDeviceProfile(id: string | null): boolean {
+export type DeviceProfileChoice = 'own' | 'invalid' | 'shared';
+
+export function selectDeviceProfile(id: string | null): DeviceProfileChoice {
   activeDeviceId = id || null;
-  if (!activeDeviceId) return false;
+  if (!activeDeviceId) return 'shared';
   let own: ProfileLoad<GamepadConfig> = { status: 'none' };
   try {
     own = deviceProfiles()?.load(activeDeviceId) ?? own;
@@ -324,15 +326,17 @@ export function selectDeviceProfile(id: string | null): boolean {
   if (own.status === 'ok') {
     writeConfig(own.config);
     applyUrlPresets();
-    return true;
+    return 'own';
   }
   if (own.status === 'invalid') {
     console.warn(`[校正] 讀不懂這支搖桿上次的設定，改用共用設定；原資料另存在 localStorage「${own.backupKey}」`);
     // 畫面一次只顯示一則提示，連線流程接著還會送「偵測到搖桿」：延到這一輪結束再送才看得到
     setTimeout(() => toast('⚠️ 這支搖桿上次的設定讀不到，先用共用設定；請重新做「通道對應」', 'warning'), 0);
+    loadGamepadConfig();
+    return 'invalid';
   }
   loadGamepadConfig();
-  return false;
+  return 'shared';
 }
 
 /** 重置為預設並清除 localStorage 校正資料（共用存檔與每支搖桿各自的設定） */

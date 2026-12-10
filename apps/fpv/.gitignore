@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+
+# Local reference material (third-party screenshots, notes): never published
+docs/reference/
+
+# Personal Claude Code settings and hooks (not for the public repo)
+.claude/settings.local.json
+.claude/hooks/

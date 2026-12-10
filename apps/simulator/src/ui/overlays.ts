@@ -30,6 +30,7 @@ import { togglePause, resumeGame } from '../core/pause';
 import { GameSession } from '../core/session';
 import { goHome } from '../core/physics';
 import { iconHtml, mountIcons } from './icons';
+import { buildV2Section, currentV2Url } from './v2Entry';
 import { StudentAccountForm, type AccountMode } from './studentAccountForm';
 import { ProgressClassChoice } from './progressClassChoice';
 
@@ -971,7 +972,7 @@ export function initOverlays(): void {
   });
   // 已完成勾勾（帳號模式）：progress_sync 下發或 complete_ack 本地併入 → 重畫所有關卡按鈕的標記
   const applyProgressMarks = (): void => {
-    document.querySelectorAll<HTMLButtonElement>('.level-btn').forEach((btn) => {
+    document.querySelectorAll<HTMLButtonElement>('.level-btn[data-level]').forEach((btn) => {
       const p = progressState.progress[btn.dataset['level'] ?? ''];
       const mark = btn.querySelector('.lvl-check');
       if (p) {
@@ -988,7 +989,7 @@ export function initOverlays(): void {
   };
   const applyEntitlementMarks = (): void => {
     const ent = loadEntitlement();
-    document.querySelectorAll<HTMLButtonElement>('.level-btn').forEach((btn) => {
+    document.querySelectorAll<HTMLButtonElement>('.level-btn[data-level]').forEach((btn) => {
       const lid = btn.dataset['level'] ?? '';
       const gated = !!(ent && ent.mode !== 'open' && !canLoadLevel(lid));
       btn.classList.toggle('entitlement-locked', gated);
@@ -1041,6 +1042,15 @@ export function initOverlays(): void {
     } else {
       levels.forEach((level) => holder.appendChild(makeBtn(level)));
     }
+    // V2：FPV 動作教練（獨立網頁，開新分頁；不動現有關卡與進度）。老師鎖關卡時一樣不能開
+    buildV2Section(() => {
+      if (levelLocked) {
+        toast('🔒 老師已鎖定關卡，無法自行切換', 'warning');
+        return;
+      }
+      closeLevelMenu();
+      window.open(currentV2Url(), '_blank', 'noopener');
+    }).forEach((el) => holder.appendChild(el));
     applyProgressMarks(); // progress_sync 比關卡資料早到（帳號模式剛連上）→ 建完選單補畫勾勾
     applyEntitlementMarks();
   });

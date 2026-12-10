@@ -1,0 +1,11 @@
+Textures in this folder
+
+All are from ambientCG (https://ambientcg.com), licensed under the Creative Commons
+CC0 1.0 Universal licence (https://creativecommons.org/publicdomain/zero/1.0/).
+Created using the assets below from ambientCG.com, licensed under CC0 1.0 Universal.
+They were resized and recompressed (JPEG) for this site; opacity maps are the originals' Opacity maps.
+
+grass005-color.jpg, grass005-normal.jpg       Grass 005      https://ambientcg.com/view?id=Grass005
+foliage006-color.jpg, foliage006-opacity.jpg  Foliage 006    https://ambientcg.com/view?id=Foliage006
+leafset016-color.jpg, leafset016-opacity.jpg  Leaf Set 016   https://ambientcg.com/view?id=LeafSet016
+leafset019-color.jpg, leafset019-opacity.jpg  Leaf Set 019   https://ambientcg.com/view?id=LeafSet019
