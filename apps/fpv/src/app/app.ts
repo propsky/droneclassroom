@@ -15,6 +15,7 @@ import { createHistoryPanel } from '../ui/history-panel';
 import { MAX_RECORD_MS } from '../record/recording';
 import { createRacePanel, raceWanted } from '../ui/race-panel';
 import { createOsdMenu } from '../ui/osd-menu';
+import { TEACHING_DEMO_ONLY } from '../skills/realistic';
 import { createKeyHelp } from '../ui/key-help';
 import { createLangControl } from '../ui/lang-control';
 import { createLayoutControl } from '../ui/layout';
@@ -142,6 +143,13 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
     configure({ race: on });
   });
   createOsdMenu(storage); // CREAFLY：OSD 項目開關
+  /** CREAFLY：擬真模式下這招的示範是用教學手感飛的（例外清單、錯誤示範）時，階段指示註明 */
+  const physicsNote = (): string | null => {
+    const c = session.config;
+    if (!c.flight || !c.skill) return null;
+    if (session.mode === 'demo' && c.mistake) return t('phase.mistakeTeaching');
+    return TEACHING_DEMO_ONLY.has(c.skill.id) ? t('phase.teachingDemo') : null;
+  };
   const timeline = createTimeline({
     seek: (t) => display.seek(t, session),
     playPause: () => pause.toggle(),
@@ -251,6 +259,7 @@ export function startApp(input: InputController, storage: KeyValueStore | null, 
         skill: f.skill, side: f.replaying ? f.attempt?.skill?.side ?? null : session.skill ? session.side : null,
         mode: f.replaying ? f.attempt?.mode ?? 'practice' : session.mode, tracker: f.tracker, held: session.held && !f.replaying, armed: live.armed,
         releaseAt: session.releaseAt, replaying: f.replaying, flightMode: mode, options, mistake: f.mistake, stickMode: stickMode(),
+        physicsNote: physicsNote(),
       });
       timeline({
         samples: f.samples, cursorT: f.cursorT, loss: f.loss, replaying: f.replaying, playing: display.playback?.playing ?? !pause.paused,

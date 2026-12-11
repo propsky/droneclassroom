@@ -55,7 +55,7 @@ export function maneuverSkill(base: ManeuverDef, level: Level, kind: SkillKind):
         maneuver: mirrored, startAltitude: ctx.startAltitude ?? base.start.altitude,
         demo: ctx.punchThrottle === undefined ? null : { ...base.demo, punchThrottle: ctx.punchThrottle },
       })!;
-      const config = { drone: ctx.drone, arena: ctx.arena, fc: ctx.fc };
+      const config = { drone: ctx.drone, arena: ctx.arena, fc: ctx.fc, flight: ctx.flight };
       const hover = hoverStick(ctx.fc, ctx.drone);
       let cache: { first: FlightSample | undefined; n: number; result: SkillResult } | null = null;
       const demo = (mistake: string | null) => demos.get(def, config, def.mistakes?.find((m) => m.id === mistake) ?? null);

@@ -185,7 +185,11 @@ function fly(s: DroneState, quad: QuadState, motors: readonly number[], factor: 
 /** 給 FlightSim 與畫面：目前四顆馬達加起來的推力（沒有擬真狀態時回 null）。 */
 export const quadThrust = (s: DroneState): number | null => (s.quad ? (s.crashed ? 0 : sum4(s.quad.motors)) : null);
 
+/** 放桿後的等效延遲：PID＋馬達減速，量起來約 0.05 s（原作 0.03 s；tests/quad.test.ts 檢查）。 */
+export const QUAD_RATE_LAG_S = 0.05;
+
 export const QUAD: FlightModel = {
   id: 'quad',
   step: (s, cmd, drone, arena, dt, air, tMs) => quadStep(s, cmd, drone, arena, dt, air, tMs),
+  rateLagS: () => QUAD_RATE_LAG_S,
 };

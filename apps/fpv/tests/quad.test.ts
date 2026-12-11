@@ -5,6 +5,7 @@ import type { ControlFrame } from '../src/input/types';
 import { DEG, length, vec3, type Vec3 } from '../src/math/vec3';
 import { ARENAS } from '../src/physics/arena';
 import { aero, mix, motorTorque, QUAD, quadSpec, quadStep } from '../src/physics/quad';
+import { RATE_BODY } from '../src/physics/flight-model';
 import { airborneAt, type DroneState } from '../src/physics/state';
 import { step } from '../src/physics/step';
 import { NO_WIND } from '../src/physics/wind';
@@ -93,6 +94,16 @@ describe('CREAFLY：擬真物理－PID 與馬達', () => {
     expect(quad.rebound).toBeLessThan(30);
   });
 
+  it('放桿後多轉的角度≈角速度 × rateLagS（示範駕駛照這個提前放桿）', () => {
+    for (const model of ['quad', 'teaching'] as const) {
+      const rows = run((t) => (t < 600 ? vec3(0, 0, 670 * DEG) : vec3()), 1500, model);
+      const carryDeg = rows.slice(300).reduce((a, s) => a + (s.omega.z / DEG) * 0.002, 0);
+      const lag = (model === 'quad' ? QUAD : RATE_BODY).rateLagS(DEFAULT_DRONE);
+      expect(carryDeg / (670 * lag)).toBeGreaterThan(0.9);
+      expect(carryDeg / (670 * lag)).toBeLessThan(1.1);
+    }
+  });
+
   it('偏航比翻滾慢（只靠槳的反扭力），一樣不超調', () => {
     const yaw = stepResponse('y', 'quad');
     expect(yaw.t90).toBeGreaterThan(stepResponse('z', 'quad').t90);
@@ -171,18 +182,20 @@ describe('CREAFLY：飛行物理設定', () => {
     expect(typeof validateSettings({ ...DEFAULT_SETTINGS, physics: 'magic' })).toBe('string');
   });
 
-  it('示範一律用教學模型；自己飛（練習、自由飛行）才用擬真', async () => {
+  it('擬真模式：正確示範也用擬真飛；錯誤示範與例外清單上的招式用教學模型；自己飛一律擬真', async () => {
     const { skillById } = await import('../src/skills/catalog');
     const skill = skillById('backflip');
-    expect(flightFor({ flight: QUAD, skill, mode: 'demo' })).toBeUndefined();
-    expect(flightFor({ flight: QUAD, skill, mode: 'practice' })).toBe(QUAD);
-    expect(flightFor({ flight: QUAD, skill: null, mode: 'demo' })).toBe(QUAD);
+    const odd = skillById('tic-toc'); // 在 TEACHING_DEMO_ONLY 清單上
+    expect(flightFor({ flight: QUAD, skill, mode: 'demo', mistake: null })).toBe(QUAD);
+    expect(flightFor({ flight: QUAD, skill, mode: 'demo', mistake: 'throttle-held' })).toBeUndefined();
+    expect(flightFor({ flight: QUAD, skill: odd, mode: 'demo', mistake: null })).toBeUndefined();
+    expect(flightFor({ flight: QUAD, skill: odd, mode: 'practice', mistake: null })).toBe(QUAD);
+    expect(flightFor({ flight: undefined, skill, mode: 'demo', mistake: null })).toBeUndefined();
     const { Session } = await import('../src/training/session');
     const cfg = { drone: DEFAULT_DRONE, arena: ARENAS.grass, fc: FC, skill, segment: 'prep', speed: 1, startAltitude: 10, punchThrottle: null, wind: NO_WIND, mistake: null, side: null, flight: QUAD } as const;
-    const demo = new Session({ ...cfg, mode: 'demo' });
-    const practice = new Session({ ...cfg, mode: 'practice' });
     const flightOf = (s: InstanceType<typeof Session>) => (s as unknown as { sim: FlightSim }).sim.settings.flight;
-    expect(flightOf(demo)).toBeUndefined();
-    expect(flightOf(practice)).toBe(QUAD);
+    expect(flightOf(new Session({ ...cfg, mode: 'demo' }))).toBe(QUAD);
+    expect(flightOf(new Session({ ...cfg, mode: 'demo', mistake: 'throttle-held' }))).toBeUndefined();
+    expect(flightOf(new Session({ ...cfg, mode: 'practice' }))).toBe(QUAD);
   });
 });

@@ -274,3 +274,4 @@ dialog.cal-prompt .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-c
 .race-current { font: 600 15px ui-monospace, monospace; }
 .race-laps { margin: 0; padding-left: 18px; font: 13px ui-monospace, monospace; max-height: 96px; overflow-y: auto; }
 .race-laps li.best { color: #00e676; }
+.phase .card.physics-note { color: #ffcc80; font-size: 12px; } /* CREAFLY：擬真模式下示範用教學手感的說明 */

@@ -17,10 +17,15 @@ export interface FlightModel {
   readonly id: string;
   /** 一個固定步長：不改 `s`，回傳新狀態。 */
   step(s: DroneState, cmd: Command, drone: DroneSpec, arena: Arena, dt: number | undefined, air: Vec3 | undefined, tMs: number): DroneState;
+  /**
+   * CREAFLY：放桿後機身還會多轉多少（秒 × 當時角速度）。示範駕駛照這個提前放桿，換模型時示範照樣翻得剛好。
+   */
+  rateLagS(drone: DroneSpec): number;
 }
 
 /** 原作的模型（AdisonStudio/fpv-trainer physics/step.ts）。 */
 export const RATE_BODY: FlightModel = {
   id: 'rate-body',
   step: (s, cmd, drone, arena, dt, air, tMs) => step(s, cmd, drone, arena, dt, air, tMs),
+  rateLagS: (drone) => drone.rateTimeConstantS, // 一階追蹤：多轉 ω·τ
 };

@@ -20,6 +20,9 @@
 > - 擬真飛行物理（`src/physics/quad.ts`，控制設定「飛行物理」選擬真，預設教學＝原作）：原作的角速度直接一階追目標；擬真模型照真的四軸算——角速度 PID（含 iterm_relax）→ 力矩 → X 型混控（airmode：推不出來先移油門再縮力矩）→ 四顆馬達（加速 25 ms、減速 40 ms，解鎖怠速 2%）→ 剛體方程（含陀螺效應）；空氣有地面效應、前飛槳卸載（極速約 115 km/h，原作約 138）、平移升力、垂直往下掉進自己氣流的渦環／槳洗（推力掉、機身抖；抖動用固定頻率正弦，同樣輸入同樣輸出）。滾轉 670°/s 約 100 ms 到 90%（原作約 70 ms）、不超調；偏航比滾轉慢。馬達與 PID 狀態放在 `DroneState.quad`，`Command.armed` 分開怠速與停轉；樣本的推力與電池電流改用四顆馬達實際推力。只套用在自己飛，示範和判定照原作模型（照示範的桿量在擬真模型下 63 招有 33 招仍會過）。測試：`tests/quad.test.ts`。
 > - 穿門賽道（`src/race/`，自由飛行時在「階段指示」下面勾選，只在空曠草地）：繞十字樹一圈 5 道門（都左轉，第 2 道架高），門框撞得到（碰撞與畫面同一份資料，`render/gate-view.ts`），從正面穿過開口才算。穿起終點開始計時、照順序繞一圈再穿起終點＝一圈；摔機或落地這圈作廢。下一道門亮綠、再下一道黃；OSD 下方中間顯示圈數、這圈時間與下一道門，面板列出這次的圈速，這台電腦的最佳圈記在 localStorage。計時每個物理步看線段有沒有穿過開口，跟幀率無關。測試：`tests/race.test.ts`。
 > - OSD 自訂：FPV 畫面底下「OSD ▾」可以個別關掉油門、電池、解鎖狀態、高度、圈速、準星、旋轉角、時間（記在 `creafly-v2.osd`）；姿態線與航向帶仍是「刻度」。
+> - 擬真模式的示範（`src/skills/realistic.ts`）：示範駕駛是閉迴路，擬真模式下正確示範、分段起點、Ghost 對照都改用擬真模型重飛（`SkillContext.flight`，示範快取的 key 帶模型）；trick 駕駛提前放桿的角度乘上「模型延遲 ÷ 原作延遲」（`FlightModel.rateLagS`，原作模型倍率 1，教學示範不變）。例外：8 招的示範腳本在擬真下過不了判定（`TEACHING_DEMO_ONLY`），以及所有錯誤示範（擬真下有些錯誤做法反而會過），示範退回原作模型，階段指示註明。`tests/realistic-demos.test.ts` 重算確認清單。
+> - 四支槳各自照馬達推力轉（擬真模型的 `DroneState.quad.motors`；原作模型照舊平分總推力）。
+> - 外部視角被樹擋住時的透視標記（`src/physics/line-of-sight.ts`、`render/xray-marker.ts`）：相機到無人機的視線穿過障礙物的碰撞外形時，在無人機位置畫一個不被遮擋的藍色圓環（FPV 不畫）。測試：`tests/line-of-sight.test.ts`。
 > - 左上加「← CREAFLY」：內嵌時（`?embed=1`）通知模擬器關掉 V2，直接開時回上一層；開發伺服器固定 5176、base `/v2/`。
 > - 產生 `public/skills.json`（能飛的 63 招、繁中名稱與說明；`src/skills/manifest.ts`），給模擬器的選單用；`tests/skills-manifest.test.ts` 檢查它和目錄一致（`UPDATE_MANIFEST=1 pnpm test` 重新產生）。
 > - 飛行模型接縫 `src/physics/flight-model.ts`（`SimConfig.flight`，預設原作模型），之後接四馬達／擬真模型用。

@@ -23,8 +23,11 @@ export interface DroneModel {
   blades: Mesh[];
   /** 高轉速時的模糊盤。 */
   discs: Mesh[];
-  /** 依推力占比（0–1）轉槳：低速看得到槳葉，高速變成半透明模糊盤。dt 為秒。 */
-  spin(dt: number, share: number): void;
+  /**
+   * 依推力占比（0–1）轉槳：低速看得到槳葉，高速變成半透明模糊盤。dt 為秒。
+   * CREAFLY：`each`＝四顆各自的占比（擬真模型；順序同 MOTORS），沒給就四顆都用 `share`。
+   */
+  spin(dt: number, share: number, each?: readonly number[]): void;
   setEnabled(on: boolean): void;
 }
 
@@ -156,21 +159,24 @@ export function buildDrone(scene: Scene, name = 'drone', mask = DRONE_LAYER): Dr
     m.isPickable = false;
   }
 
-  let angle = 0;
+  const angles = [0, 0, 0, 0];
   return {
     root,
     parts,
     props,
     blades,
     discs,
-    spin(dt, share) {
-      const on = share > 0.01;
-      const rate = on ? 30 + 220 * Math.min(1, share * 2.5) : 0; // rad/s，視覺用（真轉速會出現頻閃）
-      angle = (angle + rate * dt) % (Math.PI * 2);
-      props.forEach((p, k) => { p.rotation.y = (k === 0 || k === 3 ? 1 : -1) * angle; });
-      const blur = on && share > 0.06;
-      for (const d of discs) d.setEnabled(blur);
-      for (const b of blades) b.visibility = blur ? 0.35 : 1;
+    spin(dt, share, each) {
+      props.forEach((p, k) => {
+        const sh = each?.[k] ?? share;
+        const on = sh > 0.01;
+        const rate = on ? 30 + 220 * Math.min(1, sh * 2.5) : 0; // rad/s，視覺用（真轉速會出現頻閃）
+        angles[k] = (angles[k]! + rate * dt) % (Math.PI * 2);
+        p.rotation.y = (k === 0 || k === 3 ? 1 : -1) * angles[k]!;
+        const blur = on && sh > 0.06;
+        discs[k]!.setEnabled(blur);
+        blades[k]!.visibility = blur ? 0.35 : 1;
+      });
     },
     setEnabled(on) {
       root.setEnabled(on);

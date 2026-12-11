@@ -26,6 +26,8 @@ export interface PhasePanelState {
   options: PhaseOptions;
   mistake: MistakeInfo | null; // a mistake demo: its phase (or the skill card) says what goes wrong
   stickMode: StickMode; // where the hints go: which hand has the throttle and each axis
+  /** CREAFLY：擬真模式下，這招的示範用的是教學手感時的說明（沒有＝null） */
+  physicsNote: string | null;
 }
 
 const STATUS_HINT: Partial<Record<string, UiKey>> = {
@@ -70,16 +72,17 @@ export function createPhasePanel(onOptions: (o: Partial<PhaseOptions>) => void):
   };
   const opts = h('div', { class: 'opts' }, ...Object.values(rows).flat());
   root.append(h('div', { class: 'status' }, h('h2', {}, t('phase.title')), statusName, statusHint), cards, opts);
-  let built: { run: SkillRun | null; mistake: MistakeInfo | null; side: Side | null; stickMode: StickMode } | null = null;
+  let built: { run: SkillRun | null; mistake: MistakeInfo | null; side: Side | null; stickMode: StickMode; note: string | null } | null = null;
 
   return (s) => {
     const run = s.skill?.run ?? null;
     const phases = run && hasPhases(run) ? run.phases : null;
-    if (!built || built.run !== run || built.mistake !== s.mistake || built.side !== s.side || built.stickMode !== s.stickMode) {
-      built = { run, mistake: s.mistake, side: s.side, stickMode: s.stickMode };
+    if (!built || built.run !== run || built.mistake !== s.mistake || built.side !== s.side || built.stickMode !== s.stickMode || built.note !== s.physicsNote) {
+      built = { run, mistake: s.mistake, side: s.side, stickMode: s.stickMode, note: s.physicsNote };
       if (phases) cards.replaceChildren(...phaseCards(phases, s.mistake, s.stickMode), ...[s.skill && videoLinks(s.skill.skill.id)].filter((v): v is HTMLElement => !!v));
       else if (s.skill) cards.replaceChildren(skillCard(s.skill.skill, s.side, s.mistake));
       else cards.replaceChildren(h('div', { class: 'card free' }, h('b', {}, t('phase.free')), h('div', {}, t('phase.freeGoal')), h('div', {}, t('phase.freeNote'))));
+      if (s.physicsNote) cards.prepend(h('div', { class: 'card free physics-note' }, s.physicsNote)); // CREAFLY
       segment.replaceChildren(...(phases ?? []).map((p, i) => h('option', { value: p.id }, i === 0 ? t('phase.whole') : p.name)));
     }
     const tr = s.tracker;

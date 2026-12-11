@@ -1,3 +1,4 @@
+import { demoFlight } from '../skills/realistic';
 import type { BatterySpec } from '../physics/battery';
 import type { FlightModel } from '../physics/flight-model';
 import type { Wind } from '../physics/wind';
@@ -54,7 +55,7 @@ export function trainingRun(c: SessionConfig): TrainingRun {
     return { skill: null, side: 'right', mode: 'practice', run: null, start: { state, held: false, releaseThrottle: hover }, script: null, reference: null, demoOffset: 0, mistake: null, tracker: null };
   }
   const side = sideOf(skill, c.side);
-  const run = skill.configure({ drone: c.drone, arena: c.arena, fc: c.fc, side, startAltitude: c.startAltitude, punchThrottle: c.punchThrottle ?? undefined });
+  const run = skill.configure({ drone: c.drone, arena: c.arena, fc: c.fc, side, startAltitude: c.startAltitude, punchThrottle: c.punchThrottle ?? undefined, flight: demoFlightFor(c) });
   const mode = skill.modes.includes(c.mode) ? c.mode : 'practice';
   const reference = run.demo(null);
   const track = (segment: string | null) => (hasLiveTracking(run) ? run.track(segment) : null);
@@ -75,9 +76,13 @@ export function trainingRun(c: SessionConfig): TrainingRun {
 export const batteryFor = (c: Pick<SessionConfig, 'battery' | 'mode' | 'skill'>): BatterySpec | undefined =>
   c.battery && !(c.skill && c.mode === 'demo') ? c.battery : undefined;
 
-/** CREAFLY：擬真物理也只在自己飛時用；示範（和它的判定門檻）都是照原作模型飛出來的。 */
-export const flightFor = (c: Pick<SessionConfig, 'flight' | 'mode' | 'skill'>): FlightModel | undefined =>
-  c.flight && !(c.skill && c.mode === 'demo') ? c.flight : undefined;
+/** CREAFLY：示範駕駛用的飛行模型（擬真模式下大多也用擬真，例外見 skills/realistic.ts）。 */
+export const demoFlightFor = (c: Pick<SessionConfig, 'flight' | 'mode' | 'skill' | 'mistake'>): FlightModel | undefined =>
+  c.skill ? demoFlight(c.skill.id, c.mode === 'demo' ? c.mistake : null, c.flight) : undefined;
+
+/** CREAFLY：模擬用的飛行模型：自己飛＝設定的模型；看示範＝示範駕駛飛的那個（才重現得出來）。 */
+export const flightFor = (c: Pick<SessionConfig, 'flight' | 'mode' | 'skill' | 'mistake'>): FlightModel | undefined =>
+  c.skill && c.mode === 'demo' ? demoFlightFor(c) : c.flight;
 
 /** CREAFLY：穿門賽道只在空曠草地的自由飛行（招式有自己的場地與路線）。 */
 export const raceOn = (c: Pick<SessionConfig, 'race' | 'skill' | 'arena'>): boolean => !!c.race && !c.skill && c.arena.id === 'grass';

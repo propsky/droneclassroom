@@ -20,7 +20,7 @@ export class DemoRuns {
 
   get(def: ManeuverDef, config: SimConfig & { fc: FcSettings }, mistake: MistakeDef | null = null): DemoRun {
     const params = { ...def.demo, ...mistake?.demo };
-    const key = JSON.stringify([def.id, def.direction, params, def.start, config.fc, config.arena.id]);
+    const key = JSON.stringify([def.id, def.direction, params, def.start, config.fc, config.arena.id, config.flight?.id]);
     let run = this.cache.get(key);
     if (!run) {
       if (this.cache.size > 8) this.cache.clear(); // settings changes make old runs useless

@@ -1,3 +1,4 @@
+import type { FlightModel } from '../physics/flight-model';
 import type { DroneSpec } from '../config/drone';
 import type { FcSettings } from '../fc/command';
 import type { RateAxis } from '../fc/rates';
@@ -36,6 +37,8 @@ export interface SkillContext {
   side: Side;
   startAltitude?: number; // maneuvers: the start height option
   punchThrottle?: number; // maneuvers: the demo's punch option
+  /** CREAFLY：示範駕駛飛的飛行模型（沒給＝原作模型）。示範是閉迴路，換模型會照新手感重飛 */
+  flight?: FlightModel;
 }
 
 export interface StartSpec {

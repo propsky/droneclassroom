@@ -39,7 +39,7 @@ export function trickSkill(def: TrickDef): Skill {
       const state = o
         ? orbitStart({ ...o, dir: (o.dir * (side === 'left' ? -1 : 1)) as 1 | -1 }, add(origin, TREES[o.tree]), ctx.drone)
         : airborneAt(add(origin, vec3(0, def.start.altitude, 0)), IDENTITY, vec3((def.start.sideSpeed ?? 0) * (side === 'left' ? -1 : 1), 0, -def.start.speed));
-      const config = { drone: ctx.drone, arena: ctx.arena, fc: ctx.fc };
+      const config = { drone: ctx.drone, arena: ctx.arena, fc: ctx.fc, flight: ctx.flight };
       let cache: { first: FlightSample | undefined; n: number; result: SkillResult } | null = null;
       return {
         start: { state, held: true, releaseThrottle: hoverStick(ctx.fc, ctx.drone) },
@@ -50,7 +50,7 @@ export function trickSkill(def: TrickDef): Skill {
           return result;
         },
         demo(mistake) {
-          const key = JSON.stringify([def.id, side, mistake, ctx.fc, ctx.arena.id]);
+          const key = JSON.stringify([def.id, side, mistake, ctx.fc, ctx.arena.id, ctx.flight?.id]);
           let run = demos.get(key);
           if (!run) {
             if (demos.size > 24) demos.clear();

@@ -10,6 +10,7 @@ import { orbitSticks, sweptDeg, TREES } from './orbit';
 import { STEP_MS } from '../physics/step';
 import type { DroneState } from '../physics/state';
 import { FlightSim, type SimConfig } from '../sim/flight-sim';
+import { RATE_BODY } from '../physics/flight-model';
 import { InputTimeline } from '../sim/input-timeline';
 import type { FlightSample } from '../sim/sample';
 import type { Side } from '../skills/types';
@@ -32,6 +33,8 @@ export const mirror = (axis: RateAxis, side: Side) => (side === 'left' && axis !
 export function flyTrick(steps: readonly Step[], side: Side, start: DroneState, origin: Vec3, config: SimConfig): DemoRun {
   const hover = hoverStick(config.fc, config.drone);
   const rates = config.fc.rates;
+  // CREAFLY：提前放桿的角度是照原作模型的延遲調的；換成擬真模型（放桿後多轉比較多）就照比例提早
+  const lagScale = (config.flight ?? RATE_BODY).rateLagS(config.drone) / config.drone.rateTimeConstantS;
   const timeline = new InputTimeline();
   const samples: FlightSample[] = [];
   const sim = new FlightSim(config, (s) => samples.push(s));
@@ -59,7 +62,7 @@ export function flyTrick(steps: readonly Step[], side: Side, start: DroneState, 
       frame[step.axis] = sign * (step.stick ?? 1); // a loop is flown with part stick, a flip with full stick
       for (const [axis, v] of Object.entries(step.also ?? {}) as [RateAxis, number][]) frame[axis] = v * mirror(axis, side);
       frame.throttle = throttleFor(step.throttle);
-      const lead = step.leadDeg ?? LEAD_DEG * (axisRate(step.stick ?? 1, rates, step.axis) / axisRate(1, rates, step.axis)); // slower rotation, less carry-over
+      const lead = lagScale * (step.leadDeg ?? LEAD_DEG * (axisRate(step.stick ?? 1, rates, step.axis) / axisRate(1, rates, step.axis))); // slower rotation, less carry-over
       next = sign * (s.rotation[step.axis] - entered.rot[step.axis]) >= step.deg - lead;
     } else if (step.kind === 'orbit') {
       const o = { ...step, dir: (step.dir * mirror('yaw', side)) as 1 | -1 };

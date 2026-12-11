@@ -42,6 +42,8 @@ import { HeadingTicks } from './heading-ticks';
 import { ReferenceView } from './reference-view';
 import { CourseView } from './course-view';
 import { GateView } from './gate-view';
+import { XrayMarker } from './xray-marker';
+import { lineBlocked } from '../physics/line-of-sight';
 import type { Mark } from '../drills/types';
 import type { Vec3 } from '../math/vec3';
 import { MotorTrails } from './motor-trails';
@@ -126,6 +128,7 @@ export class SceneView {
   private readonly reference: ReferenceView;
   private readonly course: CourseView;
   private readonly gates: GateView;
+  private readonly xray: XrayMarker;
   private readonly thrust: ThrustArrow;
   private readonly nose: NoseArrow;
   private droneScale = 1;
@@ -184,6 +187,7 @@ export class SceneView {
     this.reference = new ReferenceView(scene);
     this.course = new CourseView(scene);
     this.gates = new GateView(scene);
+    this.xray = new XrayMarker(scene);
     this.thrust = new ThrustArrow(scene, DEFAULT_DRONE);
     this.nose = new NoseArrow(scene);
 
@@ -262,7 +266,8 @@ export class SceneView {
     const { pos, q } = sample.state;
     this.drone.root.position.set(pos.x, pos.y, pos.z);
     this.drone.root.rotationQuaternion!.set(q.x, q.y, q.z, q.w);
-    this.drone.spin(dt, sample.thrust / maxThrustN(DEFAULT_DRONE));
+    const quadMotors = sample.state.crashed ? undefined : sample.state.quad?.motors; // CREAFLY：擬真模型：四支槳各自照馬達推力轉
+    this.drone.spin(dt, sample.thrust / maxThrustN(DEFAULT_DRONE), quadMotors?.map((m) => (4 * m) / maxThrustN(DEFAULT_DRONE)));
     this.lighting.follow(pos);
     if (this.arena === 'grass') {
       this.weeds.follow(pos);
@@ -306,7 +311,10 @@ export class SceneView {
       this.extCam.viewport = ev.vp;
       this.extCam.fov = (pose.fovDeg * Math.PI) / 180;
       cams.push(this.extCam);
-    }
+      // CREAFLY：被樹擋住時畫透視標記（障礙物用碰撞外形；移動的卡車也算，賽道門框太細不算）
+      const obstacles = [...arena.obstacles.filter((ob) => ob.name !== 'gate'), ...(arena.movers?.(sample.t) ?? [])];
+      this.xray.update(lineBlocked(pose.position, pos, obstacles) ? pos : null, this.droneScale);
+    } else this.xray.update(null, this.droneScale);
     this.scene.activeCameras = cams;
     if (cams.length === 0) return;
     this.engine.beginFrame();

@@ -37,7 +37,7 @@ const cache = new Map<string, DemoRun>();
 
 /** The drill flown by the demo pilot (correctly, or with a mistake); cached per settings. */
 export function drillDemo(run: DrillRun, mistake: string | null, config: SimConfig): DemoRun {
-  const key = JSON.stringify([run.def.id, run.side, mistake, config.fc, config.arena.id, run.origin]);
+  const key = JSON.stringify([run.def.id, run.side, mistake, config.fc, config.arena.id, run.origin, config.flight?.id]);
   let demo = cache.get(key);
   if (!demo) {
     if (cache.size > 12) cache.clear(); // settings changes make old runs useless

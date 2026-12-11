@@ -22,7 +22,7 @@ export function drillSkill(def: DrillDef, level: Level = 1): Skill {
     mistakes: () => (DRILL_MISTAKES[def.id] ?? []).map((id) => { const name = drillMistake(def.id, id)!.name; return { id, name, fails: true, phase: null, hint: name }; }),
     configure(ctx): SkillRun & HasCourse {
       const run = new DrillRun(def, sideFor(def, ctx.side), ctx.arena.start);
-      const config = { drone: ctx.drone, arena: ctx.arena, fc: ctx.fc };
+      const config = { drone: ctx.drone, arena: ctx.arena, fc: ctx.fc, flight: ctx.flight };
       return {
         start: { state: run.startState(), held: true, releaseThrottle: hoverStick(ctx.fc, ctx.drone) },
         judge: (samples) => ({ ...run.evaluate(samples), phase: null, flags: [], insights: [] }),
